@@ -685,7 +685,8 @@ public class GenerateFeaturesMojo extends LooseAppSupport {
         List<String> resultNames = new ArrayList<>();
         getLog().debug("For feature generator gathering select Java build output directories for Maven projects, size=" + mavenProjects.size());
         for (MavenProject mavenProject : mavenProjects) {
-            if (!FEATURE_GEN_UNSUP_TYPES.contains(mavenProject.getPackaging())) {
+            // currently only esa packages are not supported yet need scanning
+            if ("esa".equals(mavenProject.getPackaging())) {
                 String classesDirName = getClassesDirectory(mavenProject.getBuild().getOutputDirectory());
                 if (classesDirName != null) {
                     resultList.add(classesDirName);
