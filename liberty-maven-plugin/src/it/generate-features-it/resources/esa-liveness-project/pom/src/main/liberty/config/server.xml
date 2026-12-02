@@ -1,0 +1,22 @@
+<server description="ESA liveness microservice">
+
+    <featureManager>
+        <!-- osgiAppIntegration provides the application handler for type="esa" and
+             wab provides support for Web Application Bundles in the subsystem -->
+        <feature>osgiAppIntegration-1.0</feature>
+        <feature>wab-1.0</feature>
+        <feature>jaxrs-2.0</feature>
+        <feature>cdi-1.2</feature>
+        <feature>mpHealth-2.0</feature>
+    </featureManager>
+
+    <variable name="default.http.port" defaultValue="9080" />
+    <variable name="default.https.port" defaultValue="9443" />
+
+    <httpEndpoint host="*" httpPort="${default.http.port}"
+        httpsPort="${default.https.port}" id="defaultHttpEndpoint" />
+
+    <application id="esa-liveness-esa" name="esa-liveness-esa"
+        type="esa" location="esa-liveness-esa.esa" />
+
+</server>

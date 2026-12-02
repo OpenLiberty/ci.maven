@@ -1,0 +1,6 @@
+Subsystem-ManifestVersion: 1
+Subsystem-SymbolicName: io.openliberty.guides.esa.liveness
+Subsystem-Version: 1.0.0
+Subsystem-Type: osgi.subsystem.application
+Subsystem-Name: ESA Liveness Microservice
+Subsystem-Content: io.openliberty.guides.esa.liveness.war; version="[1.0.0,1.0.0]"; type=osgi.bundle
