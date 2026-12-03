@@ -77,7 +77,7 @@ public class GenerateFeaturesEsaTest extends BaseGenerateFeaturesTest {
 
         // verify that the correct features are in the generated-features.xml
         Set<String> features = readFeatures(newFeatureFile);
-        Set<String> expectedFeatures = new HashSet<String>(Arrays.asList("osgiAppIntegration-1.0", "wab-1.0", "jaxrs-2.0", "cdi-1.2", "mpHealth-2.0"));
+        Set<String> expectedFeatures = new HashSet<String>(Arrays.asList("beanValidation-1.1", "jaxrs-2.0", "cdi-1.2", "mpHealth-1.0"));
         assertEquals("real features, expected features:"+features+expectedFeatures, expectedFeatures, features);
     }
 }

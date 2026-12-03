@@ -5,9 +5,9 @@
              wab provides support for Web Application Bundles in the subsystem -->
         <feature>osgiAppIntegration-1.0</feature>
         <feature>wab-1.0</feature>
-        <feature>jaxrs-2.0</feature>
-        <feature>cdi-1.2</feature>
-        <feature>mpHealth-2.0</feature>
+        <!-- <feature>jaxrs-2.0</feature> -->
+        <!-- <feature>cdi-1.2</feature> -->
+        <!-- <feature>mpHealth-2.0</feature> -->
     </featureManager>
 
     <variable name="default.http.port" defaultValue="9080" />
