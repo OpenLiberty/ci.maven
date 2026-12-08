@@ -33,8 +33,6 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
-import io.openliberty.tools.maven.server.GenerateFeaturesMojo;
-
 /**
  * liberty:generate-features goal tests when using an esa project
  */
