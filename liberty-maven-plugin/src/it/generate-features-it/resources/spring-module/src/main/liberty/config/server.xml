@@ -3,25 +3,16 @@
 
     <featureManager>
         <platform>jakartaee-10.0</platform>
-    <!-- tag::servlet[] -->
-        <!-- <feature>servlet</feature> -->
-    <!-- end::servlet[] -->
-    <!-- tag::springboot[] -->
         <feature>springBoot-3.0</feature>
-    <!-- end::springboot[] -->
     </featureManager>
 
-    <!-- tag::httpport[] -->
     <httpEndpoint id="defaultHttpEndpoint"
                   host="*"
                   httpPort="9080"
                   httpsPort="9443" />
-    <!-- end::httpport[] -->
 
-    <!-- tag::springBootApplication[] -->
     <springBootApplication id="guide-spring-boot" 
                            location="thin-guide-spring-boot-0.1.0.jar"
                            name="guide-spring-boot" />
-    <!-- end::springBootApplication[] -->
 
 </server>
