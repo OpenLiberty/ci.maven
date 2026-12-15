@@ -74,7 +74,7 @@ public class GenerateFeaturesMojo extends LooseAppSupport {
     private static final String OPEN_LIBERTY_PRODUCT_ID = "io.openliberty";
     private static final String WEBSPHERE_LIBERTY_PRODUCT_ID = "com.ibm.websphere.appserver.runtime";
     // Maven packaging type of the project not supported by the feature-gen jar
-    private static final String FEATURE_GEN_ERR_PKG = "esa";
+    private static final String FEATURE_GEN_UNSUP_PKG = "esa";
 
     @Parameter(property = "classFiles")
     private List<String> classFiles;
@@ -667,7 +667,7 @@ public class GenerateFeaturesMojo extends LooseAppSupport {
                 for (File app : appFiles) {
                     if (FeatureGeneratorUtil.validateLibertyApp(app.getName())) {
                         paths.add(app.getAbsolutePath());
-                    } else if (app.getName() != null && app.getName().endsWith(FEATURE_GEN_ERR_TYPE)) {
+                    } else if (app.getName() != null && app.getName().endsWith(FEATURE_GEN_UNSUP_TYPE)) {
                         if (unsupportedPaths == null) { // only scan all the projects once
                             unsupportedPaths = getNeccessaryClassesDirectories(mavenProjects);
                         }
@@ -695,7 +695,7 @@ public class GenerateFeaturesMojo extends LooseAppSupport {
         getLog().debug("For feature generator gathering select Java build output directories for Maven projects, size=" + mavenProjects.size());
         for (MavenProject mavenProject : mavenProjects) {
             // currently only esa packages are not supported yet need scanning
-            if (FEATURE_GEN_ERR_PKG.equals(mavenProject.getPackaging())) {
+            if (FEATURE_GEN_UNSUP_PKG.equals(mavenProject.getPackaging())) {
                 String classesDirName = getClassesDirectory(mavenProject.getBuild().getOutputDirectory());
                 if (classesDirName != null) {
                     resultList.add(classesDirName);
