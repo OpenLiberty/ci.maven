@@ -70,6 +70,9 @@ public class GenerateFeaturesTest extends BaseGenerateFeaturesTest {
         // verify that the generated features file was created
         assertTrue(formatOutput(processOutput)+"\nfeatureFile="+featureFile, featureFile.exists());
 
+        // verify that the optimize message is not displayed for command line call
+        assertFalse("Optimize features message should not appear:\n" + formatOutput(processOutput), processOutput.contains(OPT_FEATURES_MESSAGE));
+
         // verify that the correct features are in the generated-features.xml
         Set<String> features = readFeatures(featureFile);
         Set<String> expectedFeatures = getExpectedGeneratedFeaturesSet();

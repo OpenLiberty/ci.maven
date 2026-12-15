@@ -83,6 +83,7 @@ public class BaseDevTest {
    final static String SERVER_NOT_UPDATED = "CWWKG0018I: The server configuration was not updated.";
    final static String COMPILATION_SUCCESSFUL = "Source compilation was successful.";
    final static String COMPILATION_ERRORS = "Source compilation had errors.";
+   final static String OPT_FEATURES_MESSAGE = "Optimizing Liberty feature list for";
 
    protected static void setUpBeforeClass(String devModeParams) throws IOException, InterruptedException, FileNotFoundException {
    	setUpBeforeClass(devModeParams, "../resources/basic-dev-project");

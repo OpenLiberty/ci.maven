@@ -275,6 +275,7 @@ public class DevTest extends BaseDevTest {
       assertFalse(verifyLogMessageExists("batch-1.0", 10000)); // shouldn't be here yet
       int runGenerateFeaturesCount = countOccurrences(RUNNING_GENERATE_FEATURES, logFile);
       int installedFeaturesCount = countOccurrences(SERVER_INSTALLED_FEATURES, logFile);
+      int optMessageCount = countOccurrences(OPT_FEATURES_MESSAGE, logFile);
 
       // File newFeatureFile = getGeneratedFeaturesFile();
       File newTargetFeatureFile = getTargetGeneratedFeaturesFile();
@@ -293,6 +294,8 @@ public class DevTest extends BaseDevTest {
       verifyFileExists(helloBatchObj, 15000);
       // ... and run the proper mojo.
       assertTrue(verifyLogMessageExists(RUNNING_GENERATE_FEATURES, 10000, ++runGenerateFeaturesCount)); // mojo ran
+      // optimize should not have been used, this message should appear immediately after RUNNING_GENERATE_FEATURES (hence short timeout)
+      assertTrue(verifyLogMessageExists(OPT_FEATURES_MESSAGE, 1000, optMessageCount));
       // "CWWKF0012I: The server installed the following features:" assume batch-1.0 is in there
       // batch-1.0 pulls in other features that can take a long time to download.
       assertTrue(verifyLogMessageExists(SERVER_INSTALLED_FEATURES, 123000, ++installedFeaturesCount));
@@ -329,6 +332,8 @@ public class DevTest extends BaseDevTest {
       writer.write("g\n");
       writer.flush();
       assertTrue(autoGenOn, verifyLogMessageExists(autoGenOn, 10000));
+      // After generate features is toggled on we must use optimize
+      assertTrue(verifyLogMessageExists(OPT_FEATURES_MESSAGE, 10000, ++optMessageCount));
       // After generate features is toggled off and on we end up with the same features as before
       assertTrue(verifyLogMessageExists(REGENERATE_FEATURES, 10000, logFile, ++regenerateCount));
 
@@ -344,6 +349,7 @@ public class DevTest extends BaseDevTest {
       writer.write("o\n"); // on optimize regenerate
       writer.flush();
       assertTrue(verifyLogMessageExists(GENERATE_FEATURES, 10000, logFile, ++generateFeaturesCount));
+      assertTrue(verifyLogMessageExists(OPT_FEATURES_MESSAGE, 1000, ++optMessageCount)); // after opt we see this
       assertTrue(verifyLogMessageExists("batch-1.0", 10000, newTargetFeatureFile, 0)); // exist 0 times
       // Check for server response to newly generated feature list.
       assertTrue(verifyLogMessageExists(SERVER_UPDATE_COMPLETE, 10000, serverUpdateCount+1));

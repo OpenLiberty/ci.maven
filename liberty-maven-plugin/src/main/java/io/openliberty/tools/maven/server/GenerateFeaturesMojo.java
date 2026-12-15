@@ -310,6 +310,10 @@ public class GenerateFeaturesMojo extends LooseAppSupport {
                     // In dev mode we require the app for optimize. For incremental just pass the classes on.
                     throw new MojoExecutionException(NO_APPLICATION_ERROR);
                 }
+                if (isDevMode) {
+                    // when calling generate-features from command line optimize is implicit, no extra message needed
+                    getLog().info("Optimizing Liberty feature list for " + project.getName());
+                }
             }
 
             eeVersion = getEEVersion(mavenProjects, servUtil);
