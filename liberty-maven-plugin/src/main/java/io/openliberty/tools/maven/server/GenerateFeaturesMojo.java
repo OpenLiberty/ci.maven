@@ -654,7 +654,7 @@ public class GenerateFeaturesMojo extends LooseAppSupport {
     // Collect all the filenames in the Liberty server's application directories "apps" and "dropins".
     // These are populated by the Liberty deployment mechanism like mvn liberty:deploy.
     // e.g. ${server.config.dir}/apps/myApp.war.xml or ${server.config.dir}/dropins/myApp.war
-    // Next, look for project types that are not supported by the binary scanner and pass in the
+    // Next, look for project types that are not supported by the feature-gen jar and pass in the
     // classes directory instead.
     private String[] getDeployedAppFilePaths(List<MavenProject> mavenProjects) {
         List<String> paths = new ArrayList<>();
