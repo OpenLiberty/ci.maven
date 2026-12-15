@@ -50,7 +50,7 @@ public class GenerateFeaturesEsaSimpleTest extends BaseGenerateFeaturesTest {
 
     @Test
     public void generateInEsaTest() throws Exception {
-        runProcess("clean compile liberty:create liberty:generate-features");
+        runProcess("clean liberty:create package liberty:generate-features");
 
         // verify that the target directory was created by compile goal
         assertTrue(formatOutput(processOutput)+"Target dir missing"+targetDir.getPath(), targetDir.exists());
