@@ -1,0 +1,70 @@
+<?xml version='1.0' encoding='utf-8'?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+    http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>io.openliberty.guides</groupId>
+    <artifactId>esa-liveness-server</artifactId>
+    <version>1.0-SNAPSHOT</version>
+    <packaging>liberty-assembly</packaging>
+
+    <properties>
+        <!-- Liberty configuration -->
+        <liberty.var.default.http.port>9080</liberty.var.default.http.port>
+        <liberty.var.default.https.port>9443</liberty.var.default.https.port>
+    </properties>
+
+    <!-- The esa should not be declared as a dependency because liberty:install-feature treats
+            every esa dependency as a Liberty feature to install. Copy the application esa
+            (built by the esa module earlier in the reactor) to the server apps directory
+            using the plugin <artifactId>maven-dependency-plugin</artifactId>
+            so it is deployed by the application element in server.xml. -->
+    <dependencies>
+        <dependency>
+            <groupId>io.openliberty.guides</groupId>
+            <artifactId>esa-liveness-esa</artifactId>
+            <version>1.0-SNAPSHOT</version>
+            <type>esa</type>
+        </dependency>
+    </dependencies>
+
+    <repositories>
+        <!-- Sonatype repo needed to get the feature-gen jar for liberty:generate-features -->
+        <repository>
+            <id>central-portal-snapshots</id>
+            <name>Central Portal Snapshots</name>
+            <url>https://central.sonatype.com/repository/maven-snapshots/</url>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
+
+    <build>
+        <finalName>${project.artifactId}</finalName>
+        <plugins>
+            <!-- Enable liberty-maven plugin. The liberty-assembly lifecycle installs the features listed
+                 in server.xml (osgiAppIntegration-1.0, wab-1.0, ...), which are not in the kernel zip -->
+            <plugin>
+                <groupId>io.openliberty.tools</groupId>
+                <artifactId>liberty-maven-plugin</artifactId>
+                <version>SUB_VERSION</version>
+                <extensions>true</extensions>
+                <configuration>
+                    <assemblyArtifact>
+                        <groupId>com.ibm.websphere.appserver.runtime</groupId>
+                        <artifactId>wlp-kernel</artifactId>
+                        <version>RUNTIME_VERSION</version>
+                        <type>zip</type>
+                    </assemblyArtifact>
+                    <looseApplication>false</looseApplication>
+                    <deployPackages>dependencies</deployPackages>
+                    <stripVersion>true</stripVersion>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

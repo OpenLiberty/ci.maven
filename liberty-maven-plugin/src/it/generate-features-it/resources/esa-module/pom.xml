@@ -1,0 +1,146 @@
+<?xml version='1.0' encoding='utf-8'?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+    http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>io.openliberty.guides</groupId>
+    <artifactId>esa-liveness-esa</artifactId>
+    <packaging>esa</packaging>
+    <version>1.0-SNAPSHOT</version>
+    <name>esa-liveness-esa</name>
+
+    <!-- 'mvn package' builds and deploys the .esa to the server. If there is no server it creates one with liberty:create -->
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <maven.compiler.source>1.8</maven.compiler.source>
+        <maven.compiler.target>1.8</maven.compiler.target>
+        <!-- Liberty configuration -->
+        <liberty.var.default.http.port>9080</liberty.var.default.http.port>
+        <liberty.var.default.https.port>9443</liberty.var.default.https.port>
+    </properties>
+
+    <repositories>
+        <!-- Sonatype repo needed to get the feature-gen jar for liberty:generate-features -->
+        <repository>
+            <id>central-portal-snapshots</id>
+            <name>Central Portal Snapshots</name>
+            <url>https://central.sonatype.com/repository/maven-snapshots/</url>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
+
+    <dependencies>
+        <!-- Provided by the Liberty runtime -->
+        <dependency>
+            <groupId>javax</groupId>
+            <artifactId>javaee-api</artifactId>
+            <version>7.0</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.microprofile.health</groupId>
+            <artifactId>microprofile-health-api</artifactId>
+            <version>2.0</version>
+            <scope>provided</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>${project.artifactId}</finalName>
+        <plugins>
+            <!-- Package the application code as an OSGi Web Application Bundle (WAB) in the
+                 esa work directory. This runs in prepare-package so that the WAB exists before
+                 the esa plugin creates the archive in the package phase. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <version>3.4.0</version>
+                <executions>
+                    <execution>
+                        <id>package-wab</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>war</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/${project.build.finalName}</outputDirectory>
+                            <webappDirectory>${project.build.directory}/wab-exploded</webappDirectory>
+                            <warName>esa-liveness-war</warName>
+                            <primaryArtifact>false</primaryArtifact>
+                            <failOnMissingWebXml>false</failOnMissingWebXml>
+                            <archive>
+                                <manifestEntries>
+                                    <Bundle-ManifestVersion>2</Bundle-ManifestVersion>
+                                    <Bundle-SymbolicName>io.openliberty.guides.esa.liveness.war</Bundle-SymbolicName>
+                                    <Bundle-Version>1.0.0</Bundle-Version>
+                                    <Web-ContextPath>/</Web-ContextPath>
+                                    <Bundle-ClassPath>WEB-INF/classes</Bundle-ClassPath>
+                                    <!-- API packages used by the application classes; they are exported by the
+                                         jaxrs-2.0, cdi-1.2 and mpHealth-2.0 features enabled in server.xml -->
+                                    <Import-Package>javax.annotation,javax.enterprise.context,javax.inject,javax.ws.rs,javax.ws.rs.core,org.eclipse.microprofile.health</Import-Package>
+                                </manifestEntries>
+                            </archive>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- Provides the esa packaging type. The application subsystem manifest is in
+                 src/main/esa/OSGI-INF/SUBSYSTEM.MF and the WAB above is added from the work directory -->
+            <plugin>
+                <groupId>org.apache.aries</groupId>
+                <artifactId>esa-maven-plugin</artifactId>
+                <version>1.0.2</version>
+                <extensions>true</extensions>
+                <configuration>
+                    <archiveContent>none</archiveContent>
+                    <generateManifest>false</generateManifest>
+                </configuration>
+            </plugin>
+            <!-- Enable liberty-maven plugin. The esa packaging does not provide the liberty-assembly
+                 lifecycle, so the Liberty goals are bound explicitly. The features listed in
+                 server.xml (osgiAppIntegration-1.0, wab-1.0, ...) are not in the kernel zip and are
+                 installed by install-feature. -->
+            <plugin>
+                <groupId>io.openliberty.tools</groupId>
+                <artifactId>liberty-maven-plugin</artifactId>
+                <version>SUB_VERSION</version>
+                <configuration>
+                    <assemblyArtifact>
+                        <groupId>com.ibm.websphere.appserver.runtime</groupId>
+                        <artifactId>wlp-kernel</artifactId>
+                        <version>RUNTIME_VERSION</version>
+                        <type>zip</type>
+                    </assemblyArtifact>
+                    <looseApplication>false</looseApplication>
+                    <stripVersion>true</stripVersion>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>install-liberty</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>install-server</goal>
+                            <goal>create</goal>
+                            <goal>install-feature</goal>
+                        </goals>
+                    </execution>
+                    <!-- Runs after the esa plugin creates the archive in the package phase and
+                         copies the application esa to the server apps directory -->
+                    <execution>
+                        <id>deploy-esa</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>deploy</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>
