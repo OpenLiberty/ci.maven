@@ -708,7 +708,7 @@ public class GenerateFeaturesMojo extends LooseAppSupport {
         }
 
         if (!resultNames.isEmpty()) {
-            getLog().info("The following modules are not fully supported for feature generation: " + resultNames);
+            getLog().info("The following modules are not fully supported for feature generation: " + resultNames + ". The generated feature list is based on class files only.");
         }
         return resultList;
     }
