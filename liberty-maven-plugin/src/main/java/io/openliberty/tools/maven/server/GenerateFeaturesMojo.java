@@ -688,7 +688,7 @@ public class GenerateFeaturesMojo extends LooseAppSupport {
     }
 
     // For each project check whether the feature-gen jar supports the packaging type of the project.
-    // If it is not supported then gather the class file directory for the binary scanner.
+    // If it is not supported then gather the class file directory for the feature-gen jar.
     private List<String> getNeccessaryClassesDirectories(List<MavenProject> mavenProjects) {
         List<String> resultList = new ArrayList<>();
         List<String> resultNames = new ArrayList<>();
