@@ -77,18 +77,12 @@ public class GenerateFeaturesFilesTest extends BaseGenerateFeaturesTest {
         File appFile = new File(appDir, APP_NAME_XML);
         assertTrue(formatOutput(processOutput)+"\nApp file missing"+appFile.getPath(), appFile.exists());
 
-        // verify that the generated features file was created
-        assertTrue(formatOutput(processOutput)+"\nfeatureFile="+newFeatureFile, newFeatureFile.exists());
-
-        // verify that the correct features are in the generated-features.xml
-        Set<String> features = readFeatures(newFeatureFile);
-        Set<String> expectedFeatures = getExpectedGeneratedFeaturesSet();
-        assertEquals("real features, expected features:"+features+expectedFeatures, expectedFeatures, features);
+        performFinalConfirmations();
     }
 
     @Test
     public void generateEarXmlTest() throws Exception {
-        // Generate a .war.xml file in the dropins directory
+        // First generate a .war.xml file in the dropins directory...
         runProcess("clean compile liberty:create liberty:deploy");
 
         // verify that the target directory was created by compile goal
@@ -99,18 +93,12 @@ public class GenerateFeaturesFilesTest extends BaseGenerateFeaturesTest {
         File appFile = new File(appDir, APP_NAME_XML);
         assertTrue(formatOutput(processOutput)+"\nApp file missing"+appFile.getPath(), appFile.exists());
 
-        // Rename the deploy file to the file to test: .ear.xml
+        // ... then rename the deploy file to the file to test: .ear.xml
         File appFileNew = new File(appDir, APP_SHORT_NAME + APP_NAME_ENDING_EAR_XML);
         appFile.renameTo(appFileNew);
         runProcess("liberty:generate-features");
 
-        // verify that the generated features file was created
-        assertTrue(formatOutput(processOutput)+"\nfeatureFile="+newFeatureFile, newFeatureFile.exists());
-
-        // verify that the correct features are in the generated-features.xml
-        Set<String> features = readFeatures(newFeatureFile);
-        Set<String> expectedFeatures = getExpectedGeneratedFeaturesSet();
-        assertEquals("real features, expected features:"+features+expectedFeatures, expectedFeatures, features);
+        performFinalConfirmations();
     }
 
     @Test
@@ -160,14 +148,7 @@ public class GenerateFeaturesFilesTest extends BaseGenerateFeaturesTest {
     public void generateForFileType(String file_type) throws Exception {
         prepareFiles(file_type);
         runProcess("liberty:generate-features");
-
-        // verify that the generated features file was created
-        assertTrue(formatOutput(processOutput)+"\nfeatureFile="+newFeatureFile, newFeatureFile.exists());
-
-        // verify that the correct features are in the generated-features.xml
-        Set<String> features = readFeatures(newFeatureFile);
-        Set<String> expectedFeatures = getExpectedGeneratedFeaturesSet();
-        assertEquals("real features, expected features:"+features+expectedFeatures, expectedFeatures, features);
+        performFinalConfirmations();
     }
 
     public void prepareFiles(String file_type) throws Exception {
@@ -183,6 +164,16 @@ public class GenerateFeaturesFilesTest extends BaseGenerateFeaturesTest {
 
         // Copy the packaged file to the dropins dir with name and file type for testing
         Files.copy(appFile.toPath(), tempProj.toPath().resolve(APP_DROPINS_DIR).resolve(APP_SHORT_NAME + file_type));
+    }
+
+    private void performFinalConfirmations() throws Exception {
+        // verify that the generated features file was created
+        assertTrue(formatOutput(processOutput)+"\nfeatureFile="+newFeatureFile, newFeatureFile.exists());
+
+        // verify that the correct features are in the generated-features.xml
+        Set<String> features = readFeatures(newFeatureFile);
+        Set<String> expectedFeatures = getExpectedGeneratedFeaturesSet();
+        assertEquals("real features, expected features:"+features+expectedFeatures, expectedFeatures, features);
     }
 
     protected Set<String> getExpectedGeneratedFeaturesSet() {

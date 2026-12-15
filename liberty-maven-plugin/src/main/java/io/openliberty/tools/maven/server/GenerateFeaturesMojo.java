@@ -73,6 +73,8 @@ public class GenerateFeaturesMojo extends LooseAppSupport {
             + "If you would like to continue using versionless features, you cannot use the 'generate-features' goal.";
     private static final String OPEN_LIBERTY_PRODUCT_ID = "io.openliberty";
     private static final String WEBSPHERE_LIBERTY_PRODUCT_ID = "com.ibm.websphere.appserver.runtime";
+    // Maven packaging type of the project not supported by the feature-gen jar
+    private static final String FEATURE_GEN_ERR_PKG = "esa";
 
     @Parameter(property = "classFiles")
     private List<String> classFiles;
@@ -657,6 +659,7 @@ public class GenerateFeaturesMojo extends LooseAppSupport {
     private String[] getDeployedAppFilePaths(List<MavenProject> mavenProjects) {
         List<String> paths = new ArrayList<>();
         List<String> invalidPaths = new ArrayList<>();
+        List<String> unsupportedPaths = null;
         for (String appDirName : new String[] {"apps", "dropins"}) {
             File appDir = new File(serverDirectory, appDirName);
             if (appDir.exists() && appDir.isDirectory()) {
@@ -664,6 +667,10 @@ public class GenerateFeaturesMojo extends LooseAppSupport {
                 for (File app : appFiles) {
                     if (FeatureGeneratorUtil.validateLibertyApp(app.getName())) {
                         paths.add(app.getAbsolutePath());
+                    } else if (app.getName() != null && app.getName().endsWith(FEATURE_GEN_ERR_TYPE)) {
+                        if (unsupportedPaths == null) { // only scan all the projects once
+                            unsupportedPaths = getNeccessaryClassesDirectories(mavenProjects);
+                        }
                     } else {
                         // Note liberty app archives that are not supported by feature-gen will receive this message
                         invalidPaths.add(app.getAbsolutePath());
@@ -671,7 +678,9 @@ public class GenerateFeaturesMojo extends LooseAppSupport {
                 }
             }
         }
-        paths.addAll(getNeccessaryClassesDirectories(mavenProjects));
+        if (unsupportedPaths != null) {
+            paths.addAll(unsupportedPaths);
+        }
         if (!invalidPaths.isEmpty()) {
             getLog().info("This file(s) cannot be analyzed for Liberty features because the file extension is not supported: " + invalidPaths);
         }
@@ -686,7 +695,7 @@ public class GenerateFeaturesMojo extends LooseAppSupport {
         getLog().debug("For feature generator gathering select Java build output directories for Maven projects, size=" + mavenProjects.size());
         for (MavenProject mavenProject : mavenProjects) {
             // currently only esa packages are not supported yet need scanning
-            if ("esa".equals(mavenProject.getPackaging())) {
+            if (FEATURE_GEN_ERR_PKG.equals(mavenProject.getPackaging())) {
                 String classesDirName = getClassesDirectory(mavenProject.getBuild().getOutputDirectory());
                 if (classesDirName != null) {
                     resultList.add(classesDirName);
