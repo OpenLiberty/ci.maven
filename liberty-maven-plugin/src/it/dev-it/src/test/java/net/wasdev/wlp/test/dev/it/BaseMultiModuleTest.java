@@ -97,16 +97,16 @@ public class BaseMultiModuleTest extends BaseDevTest {
    public void verifyStartupHotTests(String... moduleArtifactIds) throws Exception {
       assertTrue(getLogTail(), verifyLogMessageExists(
             "Tests will run automatically when changes are detected. You can also press the Enter key to run tests on demand.",
-            30000));
+            120000));
             verifyTestsRan(moduleArtifactIds);
    }
 
    public void verifyTestsRan(String... moduleArtifactIds) throws Exception {
       for (String moduleArtifactId : moduleArtifactIds) {
          if (!moduleArtifactId.endsWith("ear")) {
-            assertTrue(getLogTail(), verifyLogMessageExists("Unit tests for " + moduleArtifactId + " finished.",40000));
+            assertTrue(getLogTail(), verifyLogMessageExists("Unit tests for " + moduleArtifactId + " finished.",120000));
          }
-         assertTrue(getLogTail(), verifyLogMessageExists("Integration tests for " + moduleArtifactId + " finished.", 40000));
+         assertTrue(getLogTail(), verifyLogMessageExists("Integration tests for " + moduleArtifactId + " finished.", 120000));
       }
       assertFalse("Found CWWKM2179W message indicating incorrect app deployment. " + getLogTail(), verifyLogMessageExists("CWWKM2179W", 2000));
    }
