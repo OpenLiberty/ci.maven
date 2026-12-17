@@ -296,8 +296,24 @@ def run(Map config) {
             // Reporting/archiving problems must never skip the final commit status below,
             // otherwise the per-combination context stays PENDING on the PR.
             try {
+                // The nested ITs leave zero-byte TEST-*.xml files behind; the junit step reports
+                // each one as a failed test named "[empty]", which marks a passing build UNSTABLE.
+                def reports = findFiles(glob: '**/surefire-reports/TEST-*.xml,**/failsafe-reports/TEST-*.xml')
+                for (report in reports) {
+                    if (report.length == 0) {
+                        if (isUnix()) {
+                            sh "rm -f '${report.path}'"
+                        } else {
+                            bat "del /q \"${report.path.replace('/', '\\')}\""
+                        }
+                    }
+                }
+
+                // Maven already fails the build on a real test failure, so the report step must
+                // not also downgrade a green build to UNSTABLE (that turns the PR check red).
                 junit(
                     allowEmptyResults: true,
+                    skipMarkingBuildUnstable: true,
                     checksName: env.CELL_NAME,
                     testResults: '''
                     **/surefire-reports/TEST-*.xml,
