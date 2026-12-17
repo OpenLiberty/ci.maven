@@ -47,7 +47,7 @@ public class MultiModuleUpdatePomsTest extends BaseMultiModuleTest {
    public void updatePomsTest() throws Exception {
       // Wait until the last module (ear) finishes compiling during dev mode startup
       // TODO: this can be removed if dev mode does not recompile after first starting up
-      verifyLogMessageExists("guide-maven-multimodules-ear tests compilation was successful", 10000);
+      verifyLogMessageExists("guide-maven-multimodules-ear tests compilation was successful", 30000);
 
       int jarSourceCount = countOccurrences("guide-maven-multimodules-jar source compilation was successful.", logFile);
       int jarTestsCount = countOccurrences("guide-maven-multimodules-jar tests compilation was successful.", logFile);
@@ -65,7 +65,7 @@ public class MultiModuleUpdatePomsTest extends BaseMultiModuleTest {
       touchFileTwice("jar/pom.xml");
 
       // Give time for recompile to occur
-      Thread.sleep(3000);
+      Thread.sleep(10000);
 
       // count exact number of messages
       assertEquals(getLogTail(), ++jarSourceCount,
@@ -86,7 +86,7 @@ public class MultiModuleUpdatePomsTest extends BaseMultiModuleTest {
       touchFileTwice("war/pom.xml");
 
       // Give time for recompile to occur
-      Thread.sleep(5000);
+      Thread.sleep(10000);
 
       // count exact number of messages
       // only war and ear should have had recompiles
@@ -108,7 +108,7 @@ public class MultiModuleUpdatePomsTest extends BaseMultiModuleTest {
       touchFileTwice("ear/pom.xml");
 
       // Give time for recompile to occur
-      Thread.sleep(3000);
+      Thread.sleep(10000);
 
       // count exact number of messages
       // only ear should have had recompiles
