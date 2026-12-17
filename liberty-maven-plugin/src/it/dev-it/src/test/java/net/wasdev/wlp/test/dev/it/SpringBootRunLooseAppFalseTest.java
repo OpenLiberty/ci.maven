@@ -68,7 +68,8 @@ public class SpringBootRunLooseAppFalseTest extends BaseDevTest {
        writer = new BufferedWriter(new OutputStreamWriter(stdin));
 	      
 	   // Make sure we are skipping the repackaging for the project
-	   assertTrue(getLogTail(), verifyLogMessageExists("Skipping project repackaging as deploy package is configured as spring-boot-project", 30000));
+	   // This message is only logged after the whole "package" phase (repackage, server create, feature install) completes, which can be slow on CI agents.
+	   assertTrue(getLogTail(), verifyLogMessageExists("Skipping project repackaging as deploy package is configured as spring-boot-project", 180000));
 
        // Check that the springboot application has started
        assertTrue(getLogTail(), verifyLogMessageExists("CWWKZ0001I", 120000));

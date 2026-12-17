@@ -54,11 +54,21 @@ public class MultiModuleTypeA3Test extends BaseMultiModuleTest {
            // child modules
            File parentPom = new File(tempProj, "pom.xml");
            assertTrue(parentPom.exists());
+           int appUpdatesBefore = countOccurrences("CWWKZ0003I", logFile);
            replaceString("<!-- SUB JUNIT -->",
                            "<dependency> <groupId>org.junit.jupiter</groupId> <artifactId>junit-jupiter</artifactId> <version>5.6.2</version> <scope>test</scope> </dependency>",
                            parentPom);
            Thread.sleep(5000); // wait for compilation
            assertTrue(targetEarClass.exists());
+
+           // wait for dev mode to finish handling the pom change (application update) before invoking tests,
+           // otherwise the on-demand test request can be lost on slower agents
+           int waited = 0;
+           while (countOccurrences("CWWKZ0003I", logFile) <= appUpdatesBefore && waited < 60000) {
+                   Thread.sleep(500);
+                   waited += 500;
+           }
+           Thread.sleep(2000);
 
            super.manualTestsInvocation("guide-maven-multimodules-jar", "guide-maven-multimodules-war",
                            "guide-maven-multimodules-ear");

@@ -472,8 +472,12 @@ public class BaseDevTest {
       while (waited <= timeout) {
          Thread.sleep(sleep);
          waited += sleep;
-         if (readFile(message, log)) {
-            return true;
+         try {
+            if (readFile(message, log)) {
+               return true;
+            }
+         } catch (FileNotFoundException e) {
+            // the file can be briefly absent while dev mode replaces it; keep polling
          }
       }
       return false;

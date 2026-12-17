@@ -53,6 +53,8 @@ public class BaseToolchainTest {
     static File pom;
     static BufferedWriter writer;
     static Process process;
+    // Generous wait: server create/run can be slow on throttled CI agents; returns as soon as the message appears
+    static final int LOG_WAIT_MS = 120000;
     static final String TOOLCHAIN_INITIALIZED_XML     = "CWWKM4100I: Using toolchain JDK from toolchains.xml";
     static final String TOOLCHAIN_INITIALIZED_CONTEXT = "CWWKM4100I: Using toolchain JDK from build context (auto-discovery)";
     // Backwards-compat alias used by tests that accept either resolution path
