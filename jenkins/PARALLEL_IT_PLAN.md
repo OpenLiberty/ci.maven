@@ -220,18 +220,18 @@ Defaults stay 9080/9443/7777, so nothing changes until a port is passed in. Work
 
 ### Phase 3: pipeline execution
 
-- [ ] 3.1 Split "Full Verification Tests" into: build and install with `-DskipITs`, the `setup` IT once, and the group runs.
+- [x] 3.1 (Windows only; Linux still runs the old serial stages) Split "Full Verification Tests" into: build and install with `-DskipITs`, the `setup` IT once, and the group runs.
 - [ ] 3.2 Warm shared caches once before fan-out: Maven wrapper distribution, Liberty kernel zip, feature signing keys, so concurrent first downloads cannot corrupt shared files.
-- [ ] 3.3 Enable safe concurrent local-repo access (`-Daether.syncContext.named.factory=file-lock`, to be verified for Maven 3.9.6 / the wrapper version).
-- [ ] 3.4 Read `jenkins/it-groups.yaml` in `buildPipeline.groovy` and build a `parallel` map, heaviest groups first, `failFast: false`.
-  - [ ] 3.4.1 Windows: all groups in the same node (topology A).
+- [x] 3.3 `MAVEN_ARGS=-Daether.syncContext.named.factory=file-lock -Daether.syncContext.named.nameMapper=file-gav` is set for the group runs. **The factory alone fails** ("FileLockNamedLockFactory lock factory requires FS friendly NameMapper"), so both options are needed. Verified with the wrapper's Maven 3.9.9 (the pipeline's `Maven 3.9.6` tool is only used for ci.ant/ci.common).
+- [~] 3.4 (Windows done) Read `jenkins/it-groups.yaml` in `buildPipeline.groovy` and build a `parallel` map, heaviest groups first, `failFast: false`.
+  - [x] 3.4.1 Windows: all groups in the same node (topology A).
   - [ ] 3.4.2 Linux: one node per group (topology B), or the same node if a larger pod template is approved (topology C).
-- [ ] 3.5 Each group run gets: its own `-Dinvoker.test`, its own clone directory `target/it-<group>` (one level under `target/`), its own report and `build.log` location, and its own ports.
+- [x] 3.5 Each group run gets: its own `-Dinvoker.test`, its own clone directory `target/it-<group>` (one level under `target/`), its own report and `build.log` location, and its own ports.
 - [ ] 3.6 Add a concurrency limit (`IT_CONCURRENCY`, default from the agent CPU count) so small agents still work.
-- [ ] 3.7 Add per-group timeouts and a pipeline timeout derived from expected duration plus margin.
+- [~] 3.7 Per-group timeout is 150 min; the pipeline timeout is unchanged (360 min). Add per-group timeouts and a pipeline timeout derived from expected duration plus margin.
 - [ ] 3.8 Aggregate results: publish `junit` for every group, archive logs for failed groups, and fail the stage at the end.
 - [ ] 3.9 Keep one GitHub commit status per platform / Java / runtime combination, as today.
-- [ ] 3.10 Keep the Java 17+ selection working (see 0.12 for the de-duplication).
+- [x] 3.10 On Windows the Java 17+ ITs are scheduled inside the groups and filtered by Java version (`selectItGroups`); the separate Java 17+ stage runs only on Linux. Keep the Java 17+ selection working (see 0.12 for the de-duplication).
 - [ ] 3.11 Revisit the Windows per-agent lock once a job uses many cores.
 
 ### Phase 4: tuning
@@ -338,3 +338,10 @@ Java 17+ ITs are included here for sizing; they only run when Java is 17 or newe
 - **L6**: 1,350 s (22 min), 15 units: `dev-it#3`, `arquillian-tests`, `deploy-loose-config-it`, `springboot-tests`, `include-from-bootstrap-it`, `package-type-config-it`, `package-type-config-new-posix-it`, `basic-runtime-properties-dependency-mgmt-it`, `appsdirectory-notset-notconfigured-it`, `merge-server-env-verbatim-it`, `basic-runtime-properties-pom-override-it`, `skip-start-server-it`, `appsdirectory-apps-configured-bootstraps-default-it`, `springboot-4-appsdirectory-apps-fail-runtimeurl-it`, `preserve-usr-dir-it`
 
 Note: these Linux lists combine all Linux runs and runtimes. The `ol` runtime skips 7 ITs (section 1.2), and Java 8 skips the Java 17+-only ITs, so the group generator filters per combination.
+
+
+## Phase 3 trial notes (macOS, local)
+
+- Groups are separate `invoker:run` executions with `-Dit.setup.include=none/pom.xml`, `-Dit.clone.dir`, `-Dit.reports.dir` and their own ports. `setup` runs once beforehand; the new properties are in `liberty-maven-plugin/pom.xml`.
+- Trial: `it_groups.py select` for Windows / wlp / Java 8 (4 groups, 72 ITs) with `file-lock` + `file-gav`: setup 15 s, then all 4 groups at once, **72 of 72 ITs passed**, groups took 305-411 s each, 426 s in total (serial would be about 1,300 s). Machine load average reached 39, so this also ran under heavy CPU contention.
+- **Limits of this trial:** the dummy listeners on 9080/9443/7777 were not running (an earlier cancelled run killed them), so group 1 used the default ports. It shows that four groups on four port blocks do not collide, but not that every IT ignores the defaults (the earlier single-group trap runs show that). Windows-only ITs, `dev-it` and Linux were not part of it. `buildPipeline.groovy` parses, and `selectItGroups` returns the same groups as `it_groups.py select`, but the pipeline itself has not run on Jenkins.

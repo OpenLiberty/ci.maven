@@ -24,6 +24,13 @@
         <it.http.port>9080</it.http.port>
         <it.https.port>9443</it.https.port>
         <it.debug.port>7777</it.debug.port>
+        <!-- Per-group output directories for the online ITs. Keep the clone directory exactly one level under
+             target/: test-parent/pom.xml and cleanTest.bsh use ../../../.. relative paths. -->
+        <!-- Pattern of the setup IT. The pipeline runs setup once per node and gives the parallel groups a pattern that
+             matches nothing, so they do not install the same artifacts into ~/.m2 at the same time. -->
+        <it.setup.include>setup*/pom.xml</it.setup.include>
+        <it.clone.dir>${project.build.directory}/it</it.clone.dir>
+        <it.reports.dir>${project.build.directory}/invoker-reports</it.reports.dir>
         <!-- Comma-separated dev-it test classes to run (a shard); empty runs all of them. -->
         <dev.it.classes></dev.it.classes>
     </properties>
@@ -191,12 +198,16 @@
                         <artifactId>maven-invoker-plugin</artifactId>
                         <configuration>
                             <preBuildHookScript>setup</preBuildHookScript>
+                            <setupIncludes>
+                                <setupInclude>${it.setup.include}</setupInclude>
+                            </setupIncludes>
                             <debug>false</debug>
                             <goals>
                                 <goal>install</goal>
                             </goals>
                             <projectsDirectory>src/it</projectsDirectory>
-                            <cloneProjectsTo>${project.build.directory}/it</cloneProjectsTo>
+                            <cloneProjectsTo>${it.clone.dir}</cloneProjectsTo>
+                            <reportsDirectory>${it.reports.dir}</reportsDirectory>
                             <properties>
                                 <runtime>${runtime}</runtime>
                                 <runtimeGroupId>${runtimeGroupId}</runtimeGroupId>

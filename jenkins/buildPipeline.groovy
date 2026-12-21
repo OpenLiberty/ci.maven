@@ -46,6 +46,51 @@ def mvn(String args) {
     }
 }
 
+// The IT groups that run for one platform / runtime / Java version, from jenkins/it-groups.yaml
+// (generated and validated by jenkins/tools/it_groups.py, see jenkins/PARALLEL_IT_PLAN.md).
+// invoker.test replaces the pomExcludes of the profiles, so a group must only list ITs that are
+// not excluded for this combination. Each group also gets its own port block.
+def selectItGroups(Map groupsCfg, String platform, String runtime, String javaVersion) {
+
+    def skip = [] as Set
+    skip.addAll(groupsCfg.never)
+    skip.addAll(groupsCfg.excluded["${platform}-${runtime}".toString()])
+    if (javaVersion.toInteger() < 17) {
+        skip.addAll(groupsCfg.java17Plus)
+    }
+
+    def p = groupsCfg.ports
+    def selected = []
+    for (g in groupsCfg.platforms[platform].groups) {
+        def its = []
+        for (name in g.its) {
+            if (!skip.contains(name)) {
+                its << name
+            }
+        }
+        if (its) {
+            selected << [
+                name        : g.name,
+                its         : its,
+                devItClasses: g.devItClasses ?: [],
+                http        : p.httpBase + g.index * p.httpStep,
+                https       : p.httpsBase + g.index * p.httpsStep,
+                debug       : p.debugBase + g.index * p.debugStep
+            ]
+        }
+    }
+    return selected
+}
+
+// Maven arguments shared by the setup run and every group run.
+def itCommonArgs(Map config, String runtimeVersion) {
+    return "${artifactoryArgs()} " +
+        '-Ponline-its ' +
+        '-Dinvoker.streamLogsOnFailures=true ' +
+        "-Druntime=${config.runtime} " +
+        "-DruntimeVersion=${runtimeVersion}"
+}
+
 def run(Map config) {
 
     def cfg = readYaml(
@@ -63,6 +108,11 @@ def run(Map config) {
         time: config.platform == 'windows' ? 360 : 240,
         unit: 'MINUTES'
     ) {
+        // Windows runs the integration tests as parallel groups (see jenkins/PARALLEL_IT_PLAN.md);
+        // Linux still runs them as one serial invoker run until its topology is decided.
+        def parallelGroups = config.platform == 'windows'
+        def itGroups = []
+
         try {
 
             stage('Initialize') {
@@ -87,11 +137,32 @@ def run(Map config) {
 
             // Shared Windows agents can hold Liberty servers or listeners from earlier runs,
             // which show up later as 404s in unrelated ITs. Linux pods are fresh per build.
+            if (parallelGroups) {
+
+                itGroups = selectItGroups(
+                    readYaml(file: 'jenkins/it-groups.yaml'),
+                    config.platform, config.runtime, config.javaVersion
+                )
+                for (g in itGroups) {
+                    echo "IT group ${g.name}: ${g.its.size()} ITs, http ${g.http}, https ${g.https}, debug ${g.debug}"
+                }
+            }
+
             if (!isUnix()) {
 
                 stage('Pre-flight') {
 
-                    bat 'powershell -NoProfile -ExecutionPolicy RemoteSigned -File jenkins\\preflight-windows.ps1'
+                    // Every group binds its own ports, so check all of them, not just the defaults.
+                    def ports = []
+                    for (g in itGroups) {
+                        ports << g.http << g.https << g.debug
+                    }
+                    if (!ports) {
+                        ports = [9080, 9443, 7777]
+                    }
+
+                    bat 'powershell -NoProfile -ExecutionPolicy RemoteSigned -File jenkins\\preflight-windows.ps1 ' +
+                        "-Ports \"${ports.join(',')}\""
                 }
             }
 
@@ -247,7 +318,7 @@ def run(Map config) {
                 // corrupt each other's install, so give every job its own wrapper home.
                 def wrapperHome = "${env.WORKSPACE}/.mvn-user-home"
 
-                if (!(config.javaVersion in ['8', '11'])) {
+                if (!parallelGroups && !(config.javaVersion in ['8', '11'])) {
 
                     stage('Java 17+ Integration Tests') {
 
@@ -277,25 +348,80 @@ def run(Map config) {
                     }
                 }
 
-                stage('Full Verification Tests') {
+                if (parallelGroups) {
 
-                    withEnv([
+                    // MAVEN_ARGS reaches every mvn the ITs start as well. The file-lock factory makes
+                    // concurrent Maven processes coordinate access to the shared local repository.
+                    def jdkEnv = [
                         "JAVA_HOME=${env.JAVA_HOME}",
                         "PATH+JDK=${env.JAVA_BIN}",
-                        "MAVEN_USER_HOME=${wrapperHome}"
-                    ]) {
+                        "MAVEN_USER_HOME=${wrapperHome}",
+                        'MAVEN_ARGS=-Daether.syncContext.named.factory=file-lock -Daether.syncContext.named.nameMapper=file-gav'
+                    ]
+                    def common = itCommonArgs(config, env.RUNTIME_VERSION)
 
-                        def cmd =
-                            "${artifactoryArgs()} " +
-                            '-Ponline-its ' +
-                            '-Dinvoker.streamLogsOnFailures=true ' +
-                            "-Druntime=${config.runtime} " +
-                            "-DruntimeVersion=${env.RUNTIME_VERSION}"
+                    // Build and install the plugin and its unit tests once, without the ITs. This also
+                    // unpacks the Maven wrapper into wrapperHome, so the groups below do not race on it.
+                    stage('Build Plugin') {
+                        withEnv(jdkEnv) {
+                            bat ".\\mvnw.cmd -V install ${common} -Dinvoker.skip=true"
+                        }
+                    }
 
-                        if (isUnix()) {
-                            sh "./mvnw -V verify ${cmd}"
-                        } else {
-                            bat ".\\mvnw.cmd -V verify ${cmd}"
+                    // The setup IT installs shared artifacts into ~/.m2 and downloads the Liberty runtime.
+                    // Run it once here; the groups are told not to run it (it.setup.include).
+                    stage('Setup IT') {
+                        withEnv(jdkEnv) {
+                            bat ".\\mvnw.cmd -V invoker:run -pl liberty-maven-plugin ${common} " +
+                                '-Dinvoker.test=setup ' +
+                                '-Dit.clone.dir=\${project.build.directory}/it-setup ' +
+                                '-Dit.reports.dir=\${project.build.directory}/invoker-reports-setup'
+                        }
+                    }
+
+                    // Groups run side by side, each in its own clone directory (exactly one level under
+                    // target/) and port block. failFast stays off so every group reports its result.
+                    def branches = [failFast: false]
+                    for (g in itGroups) {
+                        def group = g
+                        branches[group.name] = {
+                            stage("ITs ${group.name}") {
+                                timeout(time: 150, unit: 'MINUTES') {
+                                    withEnv(jdkEnv) {
+                                        def devIt = group.devItClasses ?
+                                            "-Ddev.it.classes=\"${group.devItClasses.join(',')}\" " : ''
+                                        bat ".\\mvnw.cmd -V invoker:run -pl liberty-maven-plugin ${common} " +
+                                            '-Dit.setup.include=none/pom.xml ' +
+                                            "-Dinvoker.test=\"${group.its.join(',')}\" " +
+                                            devIt +
+                                            "-Dit.http.port=${group.http} -Dit.https.port=${group.https} " +
+                                            "-Dit.debug.port=${group.debug} " +
+                                            "-Dit.clone.dir=\${project.build.directory}/it-${group.name} " +
+                                            "-Dit.reports.dir=\${project.build.directory}/invoker-reports-${group.name}"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    parallel branches
+
+                } else {
+
+                    stage('Full Verification Tests') {
+
+                        withEnv([
+                            "JAVA_HOME=${env.JAVA_HOME}",
+                            "PATH+JDK=${env.JAVA_BIN}",
+                            "MAVEN_USER_HOME=${wrapperHome}"
+                        ]) {
+
+                            def cmd = itCommonArgs(config, env.RUNTIME_VERSION)
+
+                            if (isUnix()) {
+                                sh "./mvnw -V verify ${cmd}"
+                            } else {
+                                bat ".\\mvnw.cmd -V verify ${cmd}"
+                            }
                         }
                     }
                 }
@@ -354,8 +480,8 @@ def run(Map config) {
                             allowEmptyArchive: true,
                             followSymlinks: false,
                             artifacts: '''
-                            **/target/it/**/build.log,
-                            **/target/it/**/logFile*.txt,
+                            **/target/it*/**/build.log,
+                            **/target/it*/**/logFile*.txt,
                             **/failsafe-reports/**
                             '''.trim()
                         )
