@@ -150,7 +150,7 @@ Proposed default: A on Windows, B on Linux. The group definitions are the same f
 
 ### Phase 0: baseline, measurement and safety nets (no behavior change)
 
-- [ ] 0.1 Decide where logs live. Move `jenkins/#*.txt` and `jenkins/run-windows-1/` out of the repo tree or add them to `.gitignore`. Do not commit logs.
+- [x] 0.1 Logs stay untracked: `jenkins/#*.txt` and `jenkins/run-windows-1/` are listed in `.git/info/exclude` (local only, nothing committed).
 - [x] 0.2 Extract per-IT timings from the 7 logs into `jenkins/it-durations.csv` (done: 546 rows).
 - [ ] 0.3 Generate per-class timings for `dev-it`, `toolchain-run-it` and `generate-features-it` (Q5: not available). Do a one-off Linux run of those ITs with `redirectTestOutputToFile=false`, or archive `target/it/*/target/failsafe-reports/*.xml`.
 - [ ] 0.4 Commit the timing extraction as a small script (`jenkins/tools/it_timing.py`) so the numbers can be regenerated from new logs.
@@ -159,10 +159,11 @@ Proposed default: A on Windows, B on Linux. The group definitions are the same f
 - [ ] 0.6b Linux pod quota and a trial of a larger pod template (Q3, option C).
 - [ ] 0.7 Profile why Windows is 4-7x slower on a no-server IT (for example `preserve-usr-dir-it`): time `mvnw clean`, Maven start-up, file copy and delete, with and without Defender exclusions for the workspace and `.m2`.
 - [ ] 0.8 Investigate the java8-wlp `404` failures: look for leftover Liberty/Java processes on agent5, another process on 9080, and read the server `messages.log`.
-- [ ] 0.9 Add a pre-flight step to `buildPipeline.groovy` that kills stray Liberty/Java processes from earlier runs and fails fast if 9080 is already listening.
-- [ ] 0.10 Run `junit` and `archiveArtifacts` in a `finally` with their own short timeout so a pipeline timeout no longer loses results.
-- [ ] 0.11 Raise the Windows pipeline timeout as a stop-gap (270 to 360 minutes) until parallelism lands.
-- [ ] 0.12 Remove the Java 25 duplicates: run `setup` once per job, and stop the four `springboot-{3,4}-appsdirectory-apps-fail-*` ITs from running in both stages (about 700 s on Windows, 110-150 s on Linux).
+- [x] 0.9 Added `jenkins/preflight-windows.ps1` and a Windows-only `Pre-flight` stage: stops Liberty processes under `target\it` and fails if 9080, 9443 or 7777 is listening. Not yet run on an agent. It fails the build when an external job holds one of those ports.
+- [x] 0.10 `junit` and `archiveArtifacts` now each run inside a 15-minute `timeout` in the existing `finally`. Caveat: after the outer pipeline timeout fires, whether the `finally` still gets to run is unverified. Check on the first timed-out build.
+- [x] 0.11 Windows pipeline timeout raised from 270 to 360 minutes. The wrapper timeout in each Windows `Jenkinsfile` is 16 hours, so it does not cap this.
+- [x] 0.12a Java 17+ stage pattern changed from `*springboot-3-*,*springboot-4-*` to `springboot-3-tests,springboot-4-tests`, so the four `springboot-{3,4}-appsdirectory-apps-fail-*` ITs no longer run twice (those are not excluded by any profile, so the full run still covers them).
+- [ ] 0.12b `setup` still runs in both stages (206-287 s on Windows). Removing it needs a way to skip the setup job in the second invoker run. Left for Phase 3.
 - [ ] 0.13 Record the baseline in the PR description (table 1.1).
 - [ ] 0.14 Windows capacity check: during one build, record CPU and memory on the agent, including the external jobs' share (3.2).
 

@@ -57,8 +57,10 @@ def run(Map config) {
 
     notifyGithub(statusContext, 'PENDING', 'Build started')
 
+    // Windows is raised from 270 to 360 minutes as a stop-gap until the ITs run in parallel
+    // (jenkins/PARALLEL_IT_PLAN.md); the serial run takes 4.5+ hours there.
     timeout(
-        time: config.platform == 'windows' ? 270 : 240,
+        time: config.platform == 'windows' ? 360 : 240,
         unit: 'MINUTES'
     ) {
         try {
@@ -81,6 +83,16 @@ def run(Map config) {
             stage('Checkout Project') {
 
                 checkout scm
+            }
+
+            // Shared Windows agents can hold Liberty servers or listeners from earlier runs,
+            // which show up later as 404s in unrelated ITs. Linux pods are fresh per build.
+            if (!isUnix()) {
+
+                stage('Pre-flight') {
+
+                    bat 'powershell -NoProfile -ExecutionPolicy RemoteSigned -File jenkins\\preflight-windows.ps1'
+                }
             }
 
             stage('Checkout ci.common') {
@@ -245,11 +257,14 @@ def run(Map config) {
                             "MAVEN_USER_HOME=${wrapperHome}"
                         ]) {
 
+                            // Only the ITs that the profiles exclude from the full run below.
+                            // The springboot-{3,4}-appsdirectory-apps-fail-* ITs are not excluded
+                            // there, so matching them here as well ran each of them twice.
                             def cmd =
                                 "${artifactoryArgs()} " +
                                 '-Ponline-its ' +
                                 '-Dinvoker.streamLogsOnFailures=true ' +
-                                '-Dinvoker.test="*setup*,*springboot-3-*,*springboot-4-*,*compile-jsp-source-17-*,*toolchain-java-warning-jvmoption*" ' +
+                                '-Dinvoker.test="*setup*,springboot-3-tests,springboot-4-tests,*compile-jsp-source-17-*,*toolchain-java-warning-jvmoption*" ' +
                                 "-Druntime=${config.runtime} " +
                                 "-DruntimeVersion=${env.RUNTIME_VERSION}"
 
@@ -295,31 +310,35 @@ def run(Map config) {
 
             // Reporting/archiving problems must never skip the final commit status below,
             // otherwise the per-combination context stays PENDING on the PR.
+            // The reporting steps get their own timeout so a hang here cannot hold the agent
+            // after the build itself has finished or been aborted.
             try {
-                // The nested ITs leave zero-byte TEST-*.xml files behind; the junit step reports
-                // each one as a failed test named "[empty]", which marks a passing build UNSTABLE.
-                def reports = findFiles(glob: '**/surefire-reports/TEST-*.xml,**/failsafe-reports/TEST-*.xml')
-                for (report in reports) {
-                    if (report.length == 0) {
-                        if (isUnix()) {
-                            sh "rm -f '${report.path}'"
-                        } else {
-                            bat "del /q \"${report.path.replace('/', '\\')}\""
+                timeout(time: 15, unit: 'MINUTES') {
+                    // The nested ITs leave zero-byte TEST-*.xml files behind; the junit step reports
+                    // each one as a failed test named "[empty]", which marks a passing build UNSTABLE.
+                    def reports = findFiles(glob: '**/surefire-reports/TEST-*.xml,**/failsafe-reports/TEST-*.xml')
+                    for (report in reports) {
+                        if (report.length == 0) {
+                            if (isUnix()) {
+                                sh "rm -f '${report.path}'"
+                            } else {
+                                bat "del /q \"${report.path.replace('/', '\\')}\""
+                            }
                         }
                     }
-                }
 
-                // Maven already fails the build on a real test failure, so the report step must
-                // not also downgrade a green build to UNSTABLE (that turns the PR check red).
-                junit(
-                    allowEmptyResults: true,
-                    skipMarkingBuildUnstable: true,
-                    checksName: env.CELL_NAME,
-                    testResults: '''
-                    **/surefire-reports/TEST-*.xml,
-                    **/failsafe-reports/TEST-*.xml
-                    '''.trim()
-                )
+                    // Maven already fails the build on a real test failure, so the report step must
+                    // not also downgrade a green build to UNSTABLE (that turns the PR check red).
+                    junit(
+                        allowEmptyResults: true,
+                        skipMarkingBuildUnstable: true,
+                        checksName: env.CELL_NAME,
+                        testResults: '''
+                        **/surefire-reports/TEST-*.xml,
+                        **/failsafe-reports/TEST-*.xml
+                        '''.trim()
+                    )
+                }
             } catch (Throwable e) {
                 echo "WARNING: could not record test results: ${e.message}"
             }
@@ -330,15 +349,17 @@ def run(Map config) {
             // UNSTABLE (the nested ITs' cleanTest.bsh deletes files while Jenkins copies them).
             if (finalStatus != 'SUCCESS') {
                 try {
-                    archiveArtifacts(
-                        allowEmptyArchive: true,
-                        followSymlinks: false,
-                        artifacts: '''
-                        **/target/it/**/build.log,
-                        **/target/it/**/logFile*.txt,
-                        **/failsafe-reports/**
-                        '''.trim()
-                    )
+                    timeout(time: 15, unit: 'MINUTES') {
+                        archiveArtifacts(
+                            allowEmptyArchive: true,
+                            followSymlinks: false,
+                            artifacts: '''
+                            **/target/it/**/build.log,
+                            **/target/it/**/logFile*.txt,
+                            **/failsafe-reports/**
+                            '''.trim()
+                        )
+                    }
                 } catch (Throwable e) {
                     echo "WARNING: could not archive artifacts: ${e.message}"
                 }
