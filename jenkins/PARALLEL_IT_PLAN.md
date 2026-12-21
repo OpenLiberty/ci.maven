@@ -200,7 +200,7 @@ Defaults stay 9080/9443/7777, so nothing changes until a port is passed in. Work
   - [ ] 1.6.3 Make debug ports (7777 default, 7077, 8077) configurable per shard.
   - [ ] 1.6.4 Check that the `~/.m2`-touching classes (`MultiModuleM2InstalledTest`, `MultiModuleRarPreInstalledTest`, `MultiModuleRarUpstreamTest`, `MultiModuleRunInstallEarTest`, `MultiModuleRunM2InstalledTest`) can share a shard or need their own.
   - [ ] 1.6.5 Add a way to run a subset of classes (for example failsafe `-Dit.test=` or several executions) so shards can be defined by class lists.
-- [x] 1.7 `jenkins/check-no-hardcoded-ports.sh` plus `jenkins/hardcoded-ports-allowlist.txt` (ITs still to convert). Checked to fail when a literal is reintroduced. Not yet wired into the Jenkins pipeline. Add a guard script (`jenkins/check-no-hardcoded-ports.sh`) that fails if a literal `9080`, `9443` or `7777` appears in `src/it` outside an allow-list. Run it in CI.
+- [x] 1.7 `jenkins/check-no-hardcoded-ports.sh` plus `jenkins/hardcoded-ports-allowlist.txt` (ITs still to convert). Checked to fail when a literal is reintroduced. Not yet wired into the Jenkins pipeline, and it checks 9080/9443 only (not 7777, task 1.6.3).
 - [ ] 1.8 Trap run: run the whole suite serially with `-Ddefault.http.port=9180 -Ddefault.https.port=9543 -DdebugPort=7877` while a dummy listener holds 9080, 9443 and 7777. Any IT that still touches the defaults fails visibly.
 - [ ] 1.9 Run the full suite once with default ports on Linux and Windows to confirm no regression.
 
