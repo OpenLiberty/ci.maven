@@ -206,15 +206,16 @@ Defaults stay 9080/9443/7777, so nothing changes until a port is passed in. Work
 
 ### Phase 2: define the groups
 
-- [ ] 2.1 Create `jenkins/it-groups.yaml` with, per group: name, `invoker.test` patterns (or `dev-it` class lists), http/https/debug ports, platforms, runtimes.
-- [ ] 2.2 Generate groups by longest-processing-time packing from `it-durations.csv`. Windows target: 6 groups of about 50 min. Linux target: 6-8 groups of about 17-23 min. The draft lists are in appendix A.
+- [x] 2.1 `jenkins/it-groups.yaml` (generated, do not edit by hand): per platform a list of groups with `its` and, for the group(s) that run `dev-it`, `devItClasses`. Top-level keys: `ports` (base and step), `runOnce` (`setup`), `never`, `java17Plus`, `excluded` (per platform-runtime), `together`. Ports are derived from the group index: `httpBase + index*100`, `httpsBase + index*100`, `debugBase + index*10`. **The debug step is 10, not 100**: `dev-it` derives 7077 (base-700), 8077 (base+300) and 7778 (base+1) from the debug port, and with a step of 100 group 3's debug port 8077 would equal group 0's umbrella port.
+  - Caveat: debug ports of groups 1-5 (7787-7827 and the derived 7087-7127) are outside the range confirmed free in Q4 (7877-8577). The Phase 0 pre-flight must check the ports it will use, and Q4 needs a follow-up answer.
+- [x] 2.2 `jenkins/tools/it_groups.py generate` packs by longest processing time from median successful times in `it-durations.csv` (`dev-it` by class from `dev-it-class-durations.csv`, scaled so the total equals the Linux `dev-it` median of 3,382 s). An IT with no time on a platform gets the other platform's time times the measured Windows/Linux ratio, else 60 s. Result with the defaults (Windows 4 groups, Linux 6 groups, `dev-it` in 4 shards): Windows about 4,480-4,510 s per group (75 min, serial Windows times, so contention will stretch them), Linux about 1,350-1,364 s (23 min). Appendix A is superseded by the generated file.
 - [ ] 2.3 Constraints that must hold:
-  - [ ] `kernel-install-feature-test` and `verify-user-feature-it` share a group (fixed `~/.m2` coordinates).
-  - [ ] `dev-it` is split into class-based shards; classes that install into `~/.m2` stay together.
-  - [ ] `setup` is not in any group; it runs once per node beforehand.
-  - [ ] ITs excluded for a platform or runtime (`pomExcludes`) are filtered out per platform, not removed from the file.
-  - [ ] Java 17+-only ITs (`compile-jsp-source-17-*`, `springboot-3-tests`, `springboot-4-tests`, `toolchain-java-warning-jvmoption-*`) are only scheduled on Java 17+.
-- [ ] 2.4 Add `jenkins/check-it-groups.sh`: every IT directory must be in exactly one group or excluded for the platform, runtime and Java version. A new IT can then never be silently dropped. (Today, `dev-container-it` and `feature-generator-it` already are; list them as explicit "not run" entries.)
+  - [x] Share a group because of fixed `~/.m2` coordinates: `kernel-install-feature-test` + `verify-user-feature-it`, and two more pairs the validator found: `alt-outputdir-it` + `loose-config-it`, and `basic-runtime-properties-dependency-mgmt-it` + `basic-runtime-properties-pom-override-it` (same groupId, artifactId and version).
+  - [x] `dev-it` is split into class-based shards; the five classes that run `mvn install` (`MultiModuleM2InstalledTest`, `MultiModuleRarPreInstalledTest`, `MultiModuleRarUpstreamTest`, `MultiModuleRunInstallEarTest`, `MultiModuleRunM2InstalledTest`) stay in one shard. `DevToolchainTest` alone is about a third of `dev-it`, so it fixes the shard length.
+  - [x] `setup` is not in any group (`runOnce`); it runs once per node beforehand (Phase 3).
+  - [x] ITs excluded for a platform or runtime are filtered per combination at run time. The checker reads the effective `pomExcludes` from `liberty-maven-plugin/pom.xml` and fails if they differ from the `excluded` lists. **Note for Phase 3:** `-Dinvoker.test` replaces `pomExcludes`, so a group run must not pass an excluded IT; the pipeline gets the filtered list from `it_groups.py select`.
+  - [x] Java 17+-only ITs (`compile-jsp-source-17-*`, `springboot-3-tests`, `springboot-4-tests`, `toolchain-java-warning-jvmoption-*`) are only scheduled on Java 17+.
+- [x] 2.4 Added `jenkins/check-it-groups.sh` (calls `it_groups.py check`; needs PyYAML). Checked to fail when an IT is removed from a group, when a `together` pair is split, when a new IT directory is added, and when a `dev-it` class is dropped. It also fails if two ITs share Maven coordinates but sit in different groups. Not wired into Jenkins yet. Original text: every IT directory must be in exactly one group or excluded for the platform, runtime and Java version. A new IT can then never be silently dropped. (Today, `dev-container-it` and `feature-generator-it` already are; list them as explicit "not run" entries.)
 - [ ] 2.5 Re-balance after the first parallel runs using the real per-group times.
 
 ### Phase 3: pipeline execution
@@ -301,7 +302,7 @@ Without sharding `dev-it`, Linux cannot go below about 56 minutes whatever K is.
 |---|---|
 | `jenkins/PARALLEL_IT_PLAN.md` | This plan |
 | `jenkins/it-durations.csv` | Added: per-IT timings from the 7 logs |
-| `jenkins/tools/it_timing.py` | New: regenerates the timing CSV and groups |
+| `jenkins/tools/it_groups.py` | New: generates, checks and selects groups (`generate`, `check`, `select`) |
 | `jenkins/it-port-inventory.csv` | New: verified port usage per IT |
 | `jenkins/it-groups.yaml` | New: group definitions and port blocks |
 | `jenkins/check-no-hardcoded-ports.sh` | New: guard against literal ports |
