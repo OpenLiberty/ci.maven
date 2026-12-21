@@ -1,0 +1,329 @@
+# Plan: port-isolated test groups and parallel integration tests
+
+Branch: `jenkins-pr-checks-windows` (all work stays on this branch).
+
+Status legend: `[ ]` todo, `[~]` in progress, `[x]` done.
+
+Data sources: 4 Linux logs (`jenkins/#2 (3).txt`, `#2 (4).txt`, `#3 (4).txt`, `#4.txt`, all from PR-2171, all SUCCESS) and 3 Windows logs (`jenkins/run-windows-1/`). Per-IT timings are in `jenkins/it-durations.csv`.
+
+## 0. What changed from the first version of this plan
+
+The first version was written from Windows logs only. The Linux logs disproved several assumptions:
+
+| First version said | Linux data shows |
+|---|---|
+| Keep `dev-it` and the other dev-mode ITs in one serial "legacy" group on Linux | `dev-it` alone takes 3,147-3,990 s, which is **45-48% of all Linux IT time**. A serial group would cap Linux at about 56 min no matter how many cores are used. `dev-it` must be sharded. |
+| The 16-core machine is the lever | The Linux pods are limited to **2 CPUs and 4 GiB** (`limits: cpu "2", memory "4Gi"`; requests `250m` / `1Gi`) and still run 4-7x faster per IT than Windows. CPU count is not the main cause of the Windows slowness. |
+| `deploy-loose-config-exploded-it` writes fixed `~/.m2` coordinates | Wrong. It only mentions `.m2` in a commented-out line. The real `~/.m2` collision set is `kernel-install-feature-test` (4 sub-modules) plus `verify-user-feature-it`. |
+| The suite runs about 75-85 ITs per job | Correct for Windows (about 62-81 ITs, `dev-it` family excluded). Linux also runs `dev-it`, `generate-features-it`, `toolchain-run-it` and `toolchain-autodiscovery-it`, which are 56-58% of Linux main-run IT time. |
+| Windows has about 5-6 h of IT work | The Maven stage measured 4h23 on java8-wlp. Two of the three Windows runs were aborted by the 4h30 timeout part-way, so their totals are lower bounds. |
+| Indicative grouping from guesses | Replaced by groups computed from measured timings (appendix A). |
+
+## 1. Problem and measurements
+
+### 1.1 Wall-clock
+
+| Job | Platform | Maven time | Result |
+|---|---|---|---|
+| java8-wlp | Linux | 1h49 | SUCCESS |
+| java8-ol | Linux | 2h02 | SUCCESS |
+| java25-ol | Linux | 2h04 | SUCCESS |
+| java25-wlp | Linux | 2h25 | SUCCESS |
+| java8-wlp | Windows | 4h23 | FAILURE (13 IT failures, 4h30 timeout nearly hit) |
+| java8-ol | Windows | aborted at 4h30 | ABORTED (62 ITs done) |
+| java25-wlp | Windows | aborted at 4h30 | ABORTED (67 ITs done) |
+| java25-ol | Windows | no log provided | unknown |
+
+In every run the ITs are about 99% of the Maven time (build and install take about a minute), so IT sharding is the only lever that matters.
+
+### 1.2 Which ITs run where
+
+- The same `maven-invoker-plugin` 3.8.0 runs all ITs from `liberty-maven-plugin/src/it` one after another. `parallelThreads` is not set.
+- The pipeline has up to three invoker runs per job:
+  1. `ci.ant`'s own 2 ITs (15-40 s).
+  2. On Java 17+ only: a "Java 17+ Integration Tests" stage with `-Dinvoker.test="*setup*,*springboot-3-*,*springboot-4-*,*compile-jsp-source-17-*,*toolchain-java-warning-jvmoption*"` (12 ITs).
+  3. "Full Verification Tests": everything not excluded by `pomExcludes` in the `wlp-its`, `ol-its`, `windows-wlp-its`, `windows-ol-its` profiles (62-79 ITs).
+- Linux-only ITs (excluded on Windows): `dev-it`, `generate-features-it`, `toolchain-run-it`, `toolchain-autodiscovery-it`. Also not run on Windows in the logs: `toolchain-java-warning-jvmoption-*` outside Java 17+.
+- The `ol` runtime additionally excludes 7 ITs: `assembly-it`, `assembly-with-code-it`, `basic-it`, `server-config-props-it`, `server-param-configdir-not-override-it`, `server-param-default-it`, `server-param-pom-override-it`.
+- **Two ITs never run in any PR pipeline:** `dev-container-it` and `feature-generator-it` are excluded in every profile and are not matched by the Java 17+ pattern. This is existing behavior; the plan keeps it and flags it.
+- **Waste on Java 25:** the `setup` IT runs twice per job, and the four `springboot-{3,4}-appsdirectory-apps-fail-*` ITs run twice (once per stage). On Windows that is about 700 s per Java 25 job (setup 287 s plus 412 s of duplicated ITs). On Linux it is about 110-150 s.
+
+### 1.3 Biggest ITs (median seconds over successful runs)
+
+| IT | Linux | Windows |
+|---|---|---|
+| `dev-it` | 3,147-3,990 | not run |
+| `toolchain-run-it` | 459-622 | not run |
+| `kernel-install-feature-test` | 283-436 | 1,552-1,996 |
+| `ear-project-it` | 237-322 | 538-1,759 |
+| `arquillian-tests` | 166-287 | 1,018-1,583 |
+| `generate-features-it` | 197-278 | not run |
+| `springboot-tests` | 80-108 | 213-564 |
+| `assembly-it` | 89-101 | 390-492 |
+
+### 1.4 Windows is slower per IT, not just per count
+
+- On ITs that ran on both platforms with the same Java and runtime, Windows takes a median of 3.9x-6.8x longer. A linear fit gives `windows = 19 s + 4.57 x linux` (184 data points).
+- Even ITs that never start a server are slower: `preserve-usr-dir-it` 7-17 s on Linux versus 37-51 s on Windows, and `kernel-install-versionless-feature-fail-*` 10-18 s versus 30-45 s.
+- The `setup` IT takes 36-56 s on Linux and 269-435 s on Windows.
+- Because the Linux pods have only 2 CPUs, this gap is most likely file I/O and process start-up cost (Defender scanning, NTFS, `mvnw clean` per IT) and not CPU. Phase 0 must confirm this before sizing hardware.
+
+### 1.5 Windows failures (java8-wlp)
+
+- 13 ITs failed, and each of them passed in at least one other Windows or Linux run. Twelve failures were `HTTP GET ... expected:<200> but was:<404>` or a `FileNotFound` on `localhost:9080` after the server had reported `CWWKF0011I`; one (`compile-jsp-it`) failed to start the server.
+- No port conflict is proven. The likely causes (a leftover Liberty process on the agent, another job on 9080) are checked in Phase 0.
+
+### 1.6 Limits of the current data
+
+- No `java25-ol` Windows log.
+- The java8-ol and java25-wlp Windows runs were cut off, so about 5 ITs (the `toolchain-*` family, `toolchain-start-status-it`, and `verify-user-feature-it` on some runs) have no clean Windows measurement. Their Windows time in the grouping is estimated with the fit above.
+- Per-class timings inside `dev-it` are not in the console logs (`redirectTestOutputToFile=true`), so the `dev-it` shard sizes are assumed equal until the failsafe XML reports are collected (task 0.3).
+
+## 2. Findings: how ports and shared state are used
+
+Classification of the 85 IT directories (excluding `setup`). It was produced with a grep script, so Phase 0 re-verifies it.
+
+| Category | ITs | Meaning |
+|---|---|---|
+| `LITERAL` | 32 | `httpPort="9080"` hardcoded in `server.xml` and `localhost:9080` hardcoded in Java tests |
+| `IMPLICIT_DEFAULT` | 34 | Start a server with no port set and rely on Liberty's default 9080 |
+| `MIXED` | 8 | Partly parameterized: `arquillian-tests`, `server-config-props-it`, `dev-it`, `toolchain-run-it`, `dev-container-it`, `dev-skip-install-feature-it`, `feature-generator-it`, `generate-features-it` |
+| `NO_SERVER` | 10 | Never bind a port |
+| `PARAM` | 1 | `alt-outputdir-it` already reads `${default.http.port}` |
+
+Facts that shape the design:
+
+- Convention already in use: 25 `server.xml` files use `${default.http.port}` and about 20 Java tests read `System.getProperty("default.http.port")`. `arquillian-tests` already passes `liberty.var.default.http.port`. We standardize on it.
+- **`dev-it` internals** (the largest item on Linux): 50 test classes, 77 `@Test` methods, `forkCount=1`, `runOrder=alphabetical`, `forkedProcessTimeoutInSeconds=5400`. Each class copies a project into its own temp directory (`Files.createTempDirectory("temp")`), so files are already isolated. Tests start `mvn liberty:dev` / `liberty:run` as a subprocess (`BaseDevTest.buildProcess`, line 407).
+- **`dev-it` ports:** `basic-dev-project` and the multi-module resources use `${default.http.port}` with a default of 9080 (`testServerHttpPort` property in the project POM). About 9 test classes hardcode `localhost:9080`; `MultipleConcurrentLibertyModulesPlTest` uses 9080 and 9081; some pass debug ports 7077, 8077 and 7777; `DevTest` references 9000. **Dev mode's default debug port is 7777** (`DevMojo`, `debugPort` default 7777), so any two dev-mode tests running at the same time collide on 7777 even if the HTTP ports differ.
+- Other dev-family ITs also fix ports: `toolchain-run-it` (7077), `dev-container-it` (9090/9453, excluded in CI), `generate-features-it`.
+- **`~/.m2` shared coordinates:** `kernel-install-feature-test` (4 sub-modules write `test/user/test/...`) and `verify-user-feature-it` use the same fixed paths, so they must run in the same group. `deploy-loose-config-exploded-it` is not part of this set.
+- `test-parent/pom.xml` and `cleanTest.bsh` use `../../../..` relative paths from `target/it/<name>`, so a per-group clone directory must stay exactly one level under `target/`.
+- The `setup` IT installs assembly artifacts into the local repository. It must run once per node before any group starts.
+
+## 3. Design
+
+A group is the unit of isolation.
+
+- Each group runs its ITs one after another and owns one port block. Different groups run at the same time, so no two ITs share a port.
+- The invoker's `parallelThreads` is a flat pool and cannot express "serial inside a group, parallel across groups". So each group becomes its own invoker run with `-Dinvoker.test=<patterns>` and its own `cloneProjectsTo`.
+- Ports are passed as `-Dliberty.var.default.http.port=...`, `-Dliberty.var.default.https.port=...` and `-DdebugPort=...`, with `9080`, `9443` and `7777` as defaults. A standalone run behaves as it does today.
+- Port scheme (confirm against excluded port ranges on the agents):
+
+| Group k | http | https | debug | secondary |
+|---|---|---|---|---|
+| 0 | 9080 | 9443 | 7777 | 9081/9444, 7077, 8077, 9090/9453 |
+| k >= 1 | 9080 + 100k | 9443 + 100k | 7777 + 100k | same offset |
+
+- `dev-it` is split by test class into several shards. Each shard is its own group. Because the tests spawn `mvn` as a subprocess, the per-group ports reach that subprocess through the environment or through `buildProcess`, not through failsafe system properties. This is a spike (task 1.6).
+
+### 3.1 Execution topology (decision needed)
+
+| Option | Fits | Needs |
+|---|---|---|
+| A. One agent runs all groups for a job | Windows (16-core machine) | Agent with enough RAM (about 2 GB per active group). Windows has only 5 agents and a per-agent lock, so 4 jobs need 4 big agents. |
+| B. Fan the groups out to separate agents | Linux (elastic Kubernetes pods) | Every pod repeats checkout, ci.ant/ci.common install and the `setup` IT (about 1-2 minutes on Linux). The pod template stays 2 CPU / 4 GiB. |
+| C. Linux pod template with more CPUs | Linux | A new pod template (for example 8 CPU / 16 GiB) and cluster quota. |
+
+Proposed default: A on Windows, B on Linux. The group definitions are the same for both; only the way groups are started differs (Jenkins `parallel` inside one node versus one `node` per group).
+
+## 4. Open questions and answers
+
+| # | Question | Answer | Effect on the plan |
+|---|---|---|---|
+| Q1 | Windows `java25-ol` log | Not available. Assume it matches `java25-wlp`. | Windows `ol` estimates are provisional. The `ol` runtime skips 7 ITs, so the real time is probably a little lower. |
+| Q2 | Windows agent specs | 5 machines, 16 cores, 64 GB each. Each has 4 executors that also run external jobs, so the machines are shared. | Topology A is feasible on RAM (6 groups need about 12 GB). CPU is the risk, because up to 3 external jobs can run beside ours. Cap group count at 6 and measure. See 3.2. |
+| Q3 | More than one pod per Linux job, or a larger template | "We can try." Quota unknown. | Added task 0.8: ask for a trial of a larger pod template (option C). Option B stays the fallback. Linux Phase 3 starts after this answer. |
+| Q4 | Ports 9180-9980 and 7877-8577 free | Yes. | Port scheme in section 3 is confirmed. Task 0.5 is reduced to a pre-flight check that fails the build if a port is taken. |
+| Q5 | Per-class `dev-it` timings | Not available. | Task 0.3 must generate them: a one-off run with `redirectTestOutputToFile=false` or a collected failsafe XML. Until then shards are assumed equal. |
+| Q6 | Never-run ITs `dev-container-it`, `feature-generator-it` | Keep excluded. | They stay in the exclusion list. The group validation script treats them as explicitly excluded. |
+
+### 3.2 Windows capacity (from Q2)
+
+- The pipeline lock allows one of our builds per machine, so up to 4 of our jobs use 4 of the 5 machines at once. Each machine also has up to 3 other executors running external jobs.
+- Per machine we would run 6 groups at once: 6 Liberty servers plus Maven JVMs, about 12 GB of 64 GB.
+- 16 cores are shared by our 6 groups and up to 3 external jobs. If the machine is busy, group times will stretch beyond the 1.5x allowance in section 6.
+- Decision: start with K=4 on Windows, measure CPU and wall time, then move to K=6 only if the machine has headroom. A fixed K=6 is not assumed.
+- Ask the agent owners whether the lock can be taken per machine for our builds only (it already is), and whether external jobs can be paused during trial runs.
+
+## 5. Phases and tasks
+
+### Phase 0: baseline, measurement and safety nets (no behavior change)
+
+- [ ] 0.1 Decide where logs live. Move `jenkins/#*.txt` and `jenkins/run-windows-1/` out of the repo tree or add them to `.gitignore`. Do not commit logs.
+- [x] 0.2 Extract per-IT timings from the 7 logs into `jenkins/it-durations.csv` (done: 546 rows).
+- [ ] 0.3 Generate per-class timings for `dev-it`, `toolchain-run-it` and `generate-features-it` (Q5: not available). Do a one-off Linux run of those ITs with `redirectTestOutputToFile=false`, or archive `target/it/*/target/failsafe-reports/*.xml`.
+- [ ] 0.4 Commit the timing extraction as a small script (`jenkins/tools/it_timing.py`) so the numbers can be regenerated from new logs.
+- [ ] 0.5 Re-verify the port classification by hand for every IT: starts a server, ports bound, debug/JMX ports, `~/.m2` writes, absolute paths. Save as `jenkins/it-port-inventory.csv`.
+- [x] 0.6a Windows agent facts (Q2): 5 machines, 16 cores, 64 GB, 4 shared executors each. Ports 9180-9980 and 7877-8577 reported free (Q4).
+- [ ] 0.6b Linux pod quota and a trial of a larger pod template (Q3, option C).
+- [ ] 0.7 Profile why Windows is 4-7x slower on a no-server IT (for example `preserve-usr-dir-it`): time `mvnw clean`, Maven start-up, file copy and delete, with and without Defender exclusions for the workspace and `.m2`.
+- [ ] 0.8 Investigate the java8-wlp `404` failures: look for leftover Liberty/Java processes on agent5, another process on 9080, and read the server `messages.log`.
+- [ ] 0.9 Add a pre-flight step to `buildPipeline.groovy` that kills stray Liberty/Java processes from earlier runs and fails fast if 9080 is already listening.
+- [ ] 0.10 Run `junit` and `archiveArtifacts` in a `finally` with their own short timeout so a pipeline timeout no longer loses results.
+- [ ] 0.11 Raise the Windows pipeline timeout as a stop-gap (270 to 360 minutes) until parallelism lands.
+- [ ] 0.12 Remove the Java 25 duplicates: run `setup` once per job, and stop the four `springboot-{3,4}-appsdirectory-apps-fail-*` ITs from running in both stages (about 700 s on Windows, 110-150 s on Linux).
+- [ ] 0.13 Record the baseline in the PR description (table 1.1).
+- [ ] 0.14 Windows capacity check: during one build, record CPU and memory on the agent, including the external jobs' share (3.2).
+
+### Phase 1: make every IT honor the port properties
+
+Defaults stay 9080/9443/7777, so nothing changes until a port is passed in. Work in small commits, one per IT family.
+
+- [ ] 1.1 Define the convention in one place: `default.http.port`, `default.https.port`, `debugPort`, passed as `liberty.var.*` for `server.xml` and as system properties to failsafe/surefire.
+- [ ] 1.2 Spike: confirm a `configDropins/overrides` fragment (or equivalent) sets `defaultHttpEndpoint` for ITs that rely on Liberty's default port, without editing every `server.xml`.
+- [ ] 1.3 Convert the `LITERAL` ITs (32):
+  - [ ] 1.3.1 `appsdirectory-apps-configured-*` (3)
+  - [ ] 1.3.2 `assembly-it`, `assembly-with-code-it`, `basic-it`
+  - [ ] 1.3.3 `config-packagefile-multi-module-runnable-it`
+  - [ ] 1.3.4 `deploy-loose-config-*` (4)
+  - [ ] 1.3.5 `ear-project-it`, `install-apps-project-it`, `loose-config-it`
+  - [ ] 1.3.6 `kernel-install-feature-test` (about 24 sub-modules)
+  - [ ] 1.3.7 `package-type-config-it`, `package-type-config-new-posix-it`, `skip-start-server-it`
+  - [ ] 1.3.8 `springboot-*` (7)
+  - [ ] 1.3.9 `toolchain-java-warning-*` and `toolchain-start-status-it` (7)
+- [ ] 1.4 Convert the `IMPLICIT_DEFAULT` ITs (34) using the mechanism chosen in 1.2. Handle `appsdirectory-configdropins-it` and `server-config-props-it` by hand because they test config merging.
+- [ ] 1.5 Convert the `MIXED` ITs: `arquillian-tests`, `server-config-props-it`, `dev-skip-install-feature-it`, `generate-features-it`, `toolchain-run-it`.
+- [ ] 1.6 **`dev-it`** (largest Linux item):
+  - [ ] 1.6.1 Spike: decide how per-shard ports reach the `mvn liberty:dev` subprocess (env var such as `MAVEN_OPTS`, or appending `-D` flags in `BaseDevTest.buildProcess`).
+  - [ ] 1.6.2 Replace the hardcoded `localhost:9080` in about 9 classes and `MultipleConcurrentLibertyModulesPlTest` (9080/9081) with property lookups.
+  - [ ] 1.6.3 Make debug ports (7777 default, 7077, 8077) configurable per shard.
+  - [ ] 1.6.4 Check that the `~/.m2`-touching classes (`MultiModuleM2InstalledTest`, `MultiModuleRarPreInstalledTest`, `MultiModuleRarUpstreamTest`, `MultiModuleRunInstallEarTest`, `MultiModuleRunM2InstalledTest`) can share a shard or need their own.
+  - [ ] 1.6.5 Add a way to run a subset of classes (for example failsafe `-Dit.test=` or several executions) so shards can be defined by class lists.
+- [ ] 1.7 Add a guard script (`jenkins/check-no-hardcoded-ports.sh`) that fails if a literal `9080`, `9443` or `7777` appears in `src/it` outside an allow-list. Run it in CI.
+- [ ] 1.8 Trap run: run the whole suite serially with `-Ddefault.http.port=9180 -Ddefault.https.port=9543 -DdebugPort=7877` while a dummy listener holds 9080, 9443 and 7777. Any IT that still touches the defaults fails visibly.
+- [ ] 1.9 Run the full suite once with default ports on Linux and Windows to confirm no regression.
+
+### Phase 2: define the groups
+
+- [ ] 2.1 Create `jenkins/it-groups.yaml` with, per group: name, `invoker.test` patterns (or `dev-it` class lists), http/https/debug ports, platforms, runtimes.
+- [ ] 2.2 Generate groups by longest-processing-time packing from `it-durations.csv`. Windows target: 6 groups of about 50 min. Linux target: 6-8 groups of about 17-23 min. The draft lists are in appendix A.
+- [ ] 2.3 Constraints that must hold:
+  - [ ] `kernel-install-feature-test` and `verify-user-feature-it` share a group (fixed `~/.m2` coordinates).
+  - [ ] `dev-it` is split into class-based shards; classes that install into `~/.m2` stay together.
+  - [ ] `setup` is not in any group; it runs once per node beforehand.
+  - [ ] ITs excluded for a platform or runtime (`pomExcludes`) are filtered out per platform, not removed from the file.
+  - [ ] Java 17+-only ITs (`compile-jsp-source-17-*`, `springboot-3-tests`, `springboot-4-tests`, `toolchain-java-warning-jvmoption-*`) are only scheduled on Java 17+.
+- [ ] 2.4 Add `jenkins/check-it-groups.sh`: every IT directory must be in exactly one group or excluded for the platform, runtime and Java version. A new IT can then never be silently dropped. (Today, `dev-container-it` and `feature-generator-it` already are; list them as explicit "not run" entries.)
+- [ ] 2.5 Re-balance after the first parallel runs using the real per-group times.
+
+### Phase 3: pipeline execution
+
+- [ ] 3.1 Split "Full Verification Tests" into: build and install with `-DskipITs`, the `setup` IT once, and the group runs.
+- [ ] 3.2 Warm shared caches once before fan-out: Maven wrapper distribution, Liberty kernel zip, feature signing keys, so concurrent first downloads cannot corrupt shared files.
+- [ ] 3.3 Enable safe concurrent local-repo access (`-Daether.syncContext.named.factory=file-lock`, to be verified for Maven 3.9.6 / the wrapper version).
+- [ ] 3.4 Read `jenkins/it-groups.yaml` in `buildPipeline.groovy` and build a `parallel` map, heaviest groups first, `failFast: false`.
+  - [ ] 3.4.1 Windows: all groups in the same node (topology A).
+  - [ ] 3.4.2 Linux: one node per group (topology B), or the same node if a larger pod template is approved (topology C).
+- [ ] 3.5 Each group run gets: its own `-Dinvoker.test`, its own clone directory `target/it-<group>` (one level under `target/`), its own report and `build.log` location, and its own ports.
+- [ ] 3.6 Add a concurrency limit (`IT_CONCURRENCY`, default from the agent CPU count) so small agents still work.
+- [ ] 3.7 Add per-group timeouts and a pipeline timeout derived from expected duration plus margin.
+- [ ] 3.8 Aggregate results: publish `junit` for every group, archive logs for failed groups, and fail the stage at the end.
+- [ ] 3.9 Keep one GitHub commit status per platform / Java / runtime combination, as today.
+- [ ] 3.10 Keep the Java 17+ selection working (see 0.12 for the de-duplication).
+- [ ] 3.11 Revisit the Windows per-agent lock once a job uses many cores.
+
+### Phase 4: tuning
+
+- [ ] 4.1 Windows: start with 4 concurrent groups, then 6, then 8. Measure memory and CPU per count.
+- [ ] 4.2 Budget memory: about 2 GB per active group across the Maven, failsafe and Liberty JVMs.
+- [ ] 4.3 Raise the server start timeout in parallel mode; CPU contention will stretch starts that already vary (Windows median about 15 s, max about 46 s).
+- [ ] 4.4 Add Windows Defender exclusions for the workspace and `.m2` if task 0.7 confirms they help.
+- [ ] 4.5 Move the Windows workspace to a fast local disk or RAM disk if 0.7 shows file I/O is the cause.
+- [ ] 4.6 Warm a per-agent Liberty kernel and feature cache to cut repeated kernel unzip and key download.
+- [ ] 4.7 If `kernel-install-feature-test` stays the longest group, split it at sub-module level (needs its `~/.m2` coordinates to be unique per module).
+
+### Phase 5: rollout
+
+- [ ] 5.1 Run on `jenkins-pr-checks-windows` for Windows, at least 5 runs, then Linux.
+- [ ] 5.2 Record per run: duration, per-group duration, flaky failures, trap results.
+- [ ] 5.3 Compare against the baseline (table 1.1) and the success criteria below.
+- [ ] 5.4 Decide the PR matrix: all four combinations on every PR, or a smoke set per PR and the full matrix nightly.
+- [ ] 5.5 Restore the final Jenkins job filters for the target branches.
+- [ ] 5.6 Open the PR to `main` with before/after numbers.
+
+## 6. Expected result
+
+These are best-case figures from perfect packing of the measured medians. They assume no slow-down from running groups together, which will not hold. If contention makes each IT 1.5x slower, multiply the group times by 1.5.
+
+Windows agents are shared with up to 3 external jobs (3.2), so the 1.5x allowance may be too low. Start with K=4 on Windows.
+
+| Platform | Serial IT work | K groups | Best-case longest group | With 1.5x contention |
+|---|---|---|---|---|
+| Windows (union incl. Java 17+ ITs) | 4.97 h | 4 | 75 min | about 112 min |
+| Windows | | 6 | 50 min | about 75 min |
+| Windows | | 8 | 38 min | about 56 min |
+| Linux (java25-wlp, incl. `dev-it` in K shards) | 2.26 h | 4 | 34 min | about 51 min |
+| Linux | | 6 | 23 min | about 34 min |
+| Linux | | 8 | 17 min | about 26 min |
+
+Add about 5-10 minutes per job for checkout, build, warm-up and reporting.
+
+Without sharding `dev-it`, Linux cannot go below about 56 minutes whatever K is.
+
+## 7. Success criteria
+
+- Windows PR job under 90 minutes with no timeout aborts.
+- Linux PR job under 45 minutes.
+- No new flaky failures over 5 consecutive runs per platform, and no test touching 9080/9443/7777 in the trap run.
+- Every IT is in exactly one group or explicitly excluded, enforced by the validation script.
+- Running any single IT with no extra properties still passes on 9080/9443/7777.
+
+## 8. Risks and mitigations
+
+| Risk | Mitigation |
+|---|---|
+| Phase 1 touches about 100 files in `src/it` | Defaults stay unchanged, commits are split per IT family, and the guard script prevents regressions |
+| Dev-mode tests collide on the default debug port 7777 even when HTTP ports differ | Make the debug port a per-shard property (task 1.6.3) |
+| Per-shard ports do not reach the `mvn liberty:dev` subprocess | Spike 1.6.1 before converting `dev-it` |
+| Two groups share fixed `~/.m2` coordinates | Keep `kernel-install-feature-test` and `verify-user-feature-it` together; fall back to a per-group local repo |
+| CPU contention breaks the 30-second server-start wait | Raise the start timeout, cap concurrency, measure start times per group |
+| Windows per-IT slowness is not CPU but I/O or antivirus | Task 0.7 profiles it before hardware is sized |
+| `dev-it` shard times are assumed equal | Collect per-class times (0.3), then re-balance (2.5) |
+| Windows data is incomplete (no java25-ol, two aborted runs) | Collect the missing log (Q1) and treat Windows estimates as provisional |
+| Concurrent Maven processes collide in the shared local repo | File-lock sync context, warm caches, per-group clone directories |
+| Linux pods are 2 CPU / 4 GiB | Use one pod per group (topology B) or request a larger template (C) |
+| Heavy ITs still dominate on Windows | Group them separately now, split at sub-module level later (4.7) |
+
+## 9. Files this plan will add or change
+
+| File | Change |
+|---|---|
+| `jenkins/PARALLEL_IT_PLAN.md` | This plan |
+| `jenkins/it-durations.csv` | Added: per-IT timings from the 7 logs |
+| `jenkins/tools/it_timing.py` | New: regenerates the timing CSV and groups |
+| `jenkins/it-port-inventory.csv` | New: verified port usage per IT |
+| `jenkins/it-groups.yaml` | New: group definitions and port blocks |
+| `jenkins/check-no-hardcoded-ports.sh` | New: guard against literal ports |
+| `jenkins/check-it-groups.sh` | New: validates group coverage |
+| `jenkins/buildPipeline.groovy` | Pre-flight, split stages, parallel groups, de-duplication, safer reporting |
+| `liberty-maven-plugin/pom.xml` | Invoker properties for per-group runs, port pass-through |
+| `liberty-maven-plugin/src/it/**` | Port parameterization (Phase 1) and `dev-it` sharding |
+
+## Appendix A: draft groups from measured timings
+
+Longest-processing-time packing of median measured seconds. These are drafts; the packing script regenerates them in Phase 2. `kernel-install-feature-test` and `verify-user-feature-it` are packed together as one unit.
+
+### A.1 Windows, K=6
+
+Java 17+ ITs are included here for sizing; they only run when Java is 17 or newer. About 5 Windows timings are estimated (see 1.6).
+
+- **W1**: 2,991 s (50 min), 15 units: `deploy-loose-config-it`, `deploy-loose-config-apps-it`, `package-type-config-new-posix-it`, `package-type-config-it`, `dev-skip-install-feature-it`, `appsdirectory-set-appz-configured-it`, `install-apps-project-it`, `appsdirectory-apps-configured-variables-include-it`, `appsdirectory-apps-dependency-notconfigured-it`, `appsdirectory-apps-notconfigured-dependency-configured-it`, `appsdirectory-apps-notconfigured-it`, `appsdirectory-apps-configured-variables-it`, `server-param-configdir-not-override-it`, `springboot-4-appsdirectory-apps-fail-it`, `springboot-4-appsdirectory-apps-fail-runtimeurl-it`
+- **W2**: 2,988 s (50 min), 15 units: `springboot-tests`, `deploy-loose-config-apps-with-toolchain-it`, `merge-server-env-ltpa-it`, `assembly-archive-update-it`, `basic-it`, `toolchain-java-warning-server-env-merge-it`, `toolchain-invalid-jdk-it`, `compile-jsp-source-17-jakarta-it`, `include-from-bootstrap-it`, `basic-runtime-properties-pom-override-it`, `appsdirectory-apps-configured-bootstraps-default-recursive-it`, `basic-runtime-properties-dependency-mgmt-it`, `start-missing-server-dir-it`, `loose-war-ejb-type-it`, `kernel-install-versionless-feature-fail-bad-platform-it`
+- **W3**: 2,976 s (50 min), 13 units: `arquillian-tests`, `deploy-loose-config-exploded-it`, `config-packagefile-all-it`, `appsdirectory-notset-notconfigured-it`, `toolchain-java-warning-env-property-it`, `toolchain-start-status-it`, `assembly-artifact-no-version-it`, `config-packagefile-multi-module-runnable-it`, `toolchain-java-warning-jvmoption-custom-file-it`, `appsdirectory-apps-configured-bootstraps-default-it`, `install-features-it-with-parenthesis(1)`, `merge-server-env-verbatim-it`, `springboot-3-appsdirectory-apps-fail-include-it`
+- **W4**: 2,975 s (50 min), 12 units: `ear-project-it`, `assembly-with-code-it`, `alt-outputdir-it`, `appsdirectory-apps-configured-it`, `appsdirectory-dropins-notconfigured-it`, `compile-jsp-source-17-it`, `server-param-default-it`, `toolchain-java-warning-jvmoption-file-it`, `appsdirectory-apps-configured-bootstraps-it`, `merge-server-env-it`, `server-param-pom-override-it`, `springboot-3-appsdirectory-apps-fail-it`
+- **W5**: 2,975 s (50 min), 14 units: `springboot-4-tests`, `assembly-it`, `springboot-3-tests`, `config-packagefile-runnable-it`, `server-config-props-it`, `toolchain-java-warning-server-env-custom-file-it`, `loose-config-it`, `config-directory-it`, `basic-runtime-properties-override-it`, `toolchain-java-warning-jvmoption-property-it`, `appsdirectory-include-configured-it`, `appsdirectory-set-appz-notconfigured-it`, `skip-start-server-it`, `kernel-install-versionless-feature-fail-no-platform-it`
+- **W6**: 2,974 s (50 min), 9 units: `kernel-install-feature-test` + `verify-user-feature-it`, `appsdirectory-apps-configured-variables-include-looseapp-it`, `compile-jsp-it`, `assembly-artifact-it`, `appsdirectory-configdropins-it`, `appsdirectory-notset-configured-it`, `merge-server-env-none-it`, `loose-war-ejb-it`, `preserve-usr-dir-it`
+
+### A.2 Linux, K=6
+
+`dev-it` is split into 6 equal shards (`dev-it#0` to `dev-it#5`). Equal shards are an assumption until task 0.3 provides per-class times.
+
+- **L1**: 1,360 s (23 min), 17 units: `dev-it#5`, `springboot-4-tests`, `springboot-3-tests`, `server-config-props-it`, `deploy-loose-config-exploded-it`, `toolchain-java-warning-jvmoption-file-it`, `config-packagefile-all-it`, `merge-server-env-ltpa-it`, `appsdirectory-set-appz-configured-it`, `toolchain-start-status-it`, `toolchain-invalid-jdk-it`, `server-param-default-it`, `appsdirectory-include-configured-it`, `appsdirectory-set-appz-notconfigured-it`, `appsdirectory-apps-configured-bootstraps-default-recursive-it`, `install-features-it-with-parenthesis(1)`, `kernel-install-versionless-feature-fail-no-platform-it`
+- **L2**: 1,360 s (23 min), 12 units: `dev-it#0`, `toolchain-run-it`, `config-packagefile-runnable-it`, `toolchain-java-warning-jvmoption-custom-file-it`, `toolchain-java-warning-server-env-custom-file-it`, `merge-server-env-it`, `appsdirectory-dropins-notconfigured-it`, `appsdirectory-configdropins-it`, `start-missing-server-dir-it`, `appsdirectory-apps-notconfigured-dependency-configured-it`, `loose-war-ejb-type-it`, `server-param-pom-override-it`
+- **L3**: 1,359 s (23 min), 14 units: `dev-it#1`, `kernel-install-feature-test` + `verify-user-feature-it`, `compile-jsp-source-17-it`, `assembly-archive-update-it`, `config-packagefile-multi-module-runnable-it`, `appsdirectory-apps-configured-it`, `toolchain-java-warning-env-property-it`, `loose-config-it`, `appsdirectory-apps-configured-variables-include-looseapp-it`, `appsdirectory-apps-notconfigured-it`, `assembly-artifact-it`, `appsdirectory-notset-configured-it`, `server-param-configdir-not-override-it`, `kernel-install-versionless-feature-fail-bad-platform-it`
+- **L4**: 1,350 s (23 min), 14 units: `dev-it#2`, `ear-project-it`, `deploy-loose-config-apps-it`, `compile-jsp-source-17-jakarta-it`, `compile-jsp-it`, `alt-outputdir-it`, `merge-server-env-none-it`, `install-apps-project-it`, `appsdirectory-apps-configured-variables-include-it`, `basic-runtime-properties-override-it`, `config-directory-it`, `springboot-3-appsdirectory-apps-fail-include-it`, `appsdirectory-apps-configured-bootstraps-it`, `appsdirectory-apps-configured-variables-it`
+- **L5**: 1,350 s (23 min), 15 units: `dev-it#4`, `generate-features-it`, `assembly-it`, `deploy-loose-config-apps-with-toolchain-it`, `assembly-with-code-it`, `basic-it`, `dev-skip-install-feature-it`, `toolchain-java-warning-jvmoption-property-it`, `toolchain-java-warning-server-env-merge-it`, `assembly-artifact-no-version-it`, `toolchain-autodiscovery-it`, `appsdirectory-apps-dependency-notconfigured-it`, `springboot-4-appsdirectory-apps-fail-it`, `springboot-3-appsdirectory-apps-fail-it`, `loose-war-ejb-it`
+- **L6**: 1,350 s (22 min), 15 units: `dev-it#3`, `arquillian-tests`, `deploy-loose-config-it`, `springboot-tests`, `include-from-bootstrap-it`, `package-type-config-it`, `package-type-config-new-posix-it`, `basic-runtime-properties-dependency-mgmt-it`, `appsdirectory-notset-notconfigured-it`, `merge-server-env-verbatim-it`, `basic-runtime-properties-pom-override-it`, `skip-start-server-it`, `appsdirectory-apps-configured-bootstraps-default-it`, `springboot-4-appsdirectory-apps-fail-runtimeurl-it`, `preserve-usr-dir-it`
+
+Note: these Linux lists combine all Linux runs and runtimes. The `ol` runtime skips 7 ITs (section 1.2), and Java 8 skips the Java 17+-only ITs, so the group generator filters per combination.
