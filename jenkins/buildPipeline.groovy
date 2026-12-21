@@ -335,11 +335,19 @@ def run(Map config) {
 
                     // MAVEN_ARGS reaches every mvn the ITs start as well. The file-lock factory makes
                     // concurrent Maven processes coordinate access to the shared local repository.
+                    // Its defaults (5 attempts, 50 ms apart) are too short on Windows, where another
+                    // process holding a lock file fails the open with "Could not open file channel";
+                    // wait up to 20 s, and leave lock files in place so one process never deletes a
+                    // file another is about to open.
                     def jdkEnv = [
                         "JAVA_HOME=${env.JAVA_HOME}",
                         "PATH+JDK=${env.JAVA_BIN}",
                         "MAVEN_USER_HOME=${wrapperHome}",
-                        'MAVEN_ARGS=-Daether.syncContext.named.factory=file-lock -Daether.syncContext.named.nameMapper=file-gav'
+                        'MAVEN_ARGS=-Daether.syncContext.named.factory=file-lock ' +
+                            '-Daether.syncContext.named.nameMapper=file-gav ' +
+                            '-Daether.named.file-lock.attempts=100 ' +
+                            '-Daether.named.file-lock.sleepMillis=200 ' +
+                            '-Daether.named.file-lock.deleteLockFiles=false'
                     ]
                     def common = itCommonArgs(config, env.RUNTIME_VERSION)
 
