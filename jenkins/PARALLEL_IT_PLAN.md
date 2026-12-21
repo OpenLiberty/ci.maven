@@ -227,7 +227,7 @@ Defaults stay 9080/9443/7777, so nothing changes until a port is passed in. Work
   - [x] 3.4.1 Windows: all groups in the same node (topology A).
   - [x] 3.4.2 Linux: groups run on the same node (topology C) when the job sets `IT_PARALLEL=true`; the default stays the serial run. One node per group (topology B) is not implemented. `itGroupCount('linux')` is 6. Trial: six Linux groups side by side on one Mac, 79 of 79 ITs passed in 898 s.
 - [x] 3.5 Each group run gets: its own `-Dinvoker.test`, its own clone directory `target/it-<group>` (one level under `target/`), its own report and `build.log` location, and its own ports.
-- [x] 3.6 `IT_CONCURRENCY` (a job or folder environment variable) caps how many groups run at once; workers take groups from a queue. Unset means all groups at once.
+- [x] 3.6 `IT_CONCURRENCY` (a job or folder environment variable) caps how many groups run at once; workers take groups from a queue. Unset means all groups at once on Windows and 3 at a time on Linux.
 - [x] 3.7 Per-group timeout 150 min; pipeline timeout unchanged (Windows 360, Linux 240). Revisit after the first runs.
 - [x] 3.8 A failed group no longer stops the others: each group result is recorded, logged with its duration, and the build fails at the end naming the failed groups. `junit` and log archiving already run in the existing `finally` for every group (`**/target/it*/**`).
 - [x] 3.9 Unchanged: one GitHub commit status per combination, from the existing `finally`.
