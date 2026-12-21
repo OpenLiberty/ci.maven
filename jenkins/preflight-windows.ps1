@@ -15,7 +15,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$ports = @($Ports -split ',' | Where-Object { $_.Trim() } | ForEach-Object { [int]$_.Trim() })
+# Not named $ports: PowerShell variable names are case-insensitive, so that would be the [string] $Ports parameter.
+$portList = @($Ports -split ',' | Where-Object { $_.Trim() } | ForEach-Object { [int]$_.Trim() })
 
 $stray = Get-CimInstance Win32_Process | Where-Object {
     $_.CommandLine -and
@@ -32,7 +33,7 @@ if ($stray) {
     Start-Sleep -Seconds 5
 }
 
-$busy = @(Get-NetTCPConnection -State Listen -LocalPort $ports -ErrorAction SilentlyContinue)
+$busy = @(Get-NetTCPConnection -State Listen -LocalPort $portList -ErrorAction SilentlyContinue)
 
 if ($busy.Count -gt 0) {
     foreach ($connection in $busy) {
@@ -43,4 +44,4 @@ if ($busy.Count -gt 0) {
     exit 1
 }
 
-Write-Host "Ports $($ports -join ', ') are free."
+Write-Host "Ports $($portList -join ', ') are free."
