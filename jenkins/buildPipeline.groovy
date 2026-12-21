@@ -121,6 +121,8 @@ def run(Map config) {
                     "${config.platform.toUpperCase()} | Java ${config.javaVersion} | ${config.runtime}"
 
                 echo "Running ${env.CELL_NAME}"
+                echo "IT mode: ${parallelGroups ? 'groups' : 'serial'}, " +
+                    "IT_PARALLEL='${env.IT_PARALLEL ?: ''}', IT_CONCURRENCY='${env.IT_CONCURRENCY ?: ''}'"
             }
 
             stage('Checkout Project') {
@@ -364,7 +366,7 @@ def run(Map config) {
                     queue.addAll(itGroups)
                     def results = [:]
                     def workers = [failFast: false]
-                    int workerCount = itConcurrency(itGroups.size())
+                    int workerCount = itConcurrency(itGroups.size(), config.platform)
 
                     for (int w = 1; w <= workerCount; w++) {
                         workers["worker-${w}"] = {
