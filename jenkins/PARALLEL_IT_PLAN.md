@@ -153,7 +153,7 @@ Proposed default: A on Windows, B on Linux. The group definitions are the same f
 - [x] 0.1 Logs stay untracked: `jenkins/#*.txt` and `jenkins/run-windows-1/` are listed in `.git/info/exclude` (local only, nothing committed).
 - [x] 0.2 Extract per-IT timings from the 7 logs into `jenkins/it-durations.csv` (done: 546 rows).
 - [ ] 0.3 Generate per-class timings for `dev-it`, `toolchain-run-it` and `generate-features-it` (Q5: not available). Do a one-off Linux run of those ITs with `redirectTestOutputToFile=false`, or archive `target/it/*/target/failsafe-reports/*.xml`.
-- [ ] 0.4 Commit the timing extraction as a small script (`jenkins/tools/it_timing.py`) so the numbers can be regenerated from new logs.
+- [-] 0.4 Dropped: no timing script is committed. `jenkins/it-durations.csv` is the saved result of the one-off extraction from the 7 logs.
 - [ ] 0.5 Re-verify the port classification by hand for every IT: starts a server, ports bound, debug/JMX ports, `~/.m2` writes, absolute paths. Save as `jenkins/it-port-inventory.csv`.
 - [x] 0.6a Windows agent facts (Q2): 5 machines, 16 cores, 64 GB, 4 shared executors each. Ports 9180-9980 and 7877-8577 reported free (Q4).
 - [ ] 0.6b Linux pod quota and a trial of a larger pod template (Q3, option C).
@@ -206,16 +206,16 @@ Defaults stay 9080/9443/7777, so nothing changes until a port is passed in. Work
 
 ### Phase 2: define the groups
 
-- [x] 2.1 `jenkins/it-groups.yaml` (generated, do not edit by hand): per platform a list of groups with `its` and, for the group(s) that run `dev-it`, `devItClasses`. Top-level keys: `ports` (base and step), `runOnce` (`setup`), `never`, `java17Plus`, `excluded` (per platform-runtime), `together`. Ports are derived from the group index: `httpBase + index*100`, `httpsBase + index*100`, `debugBase + index*10`. **The debug step is 10, not 100**: `dev-it` derives 7077 (base-700), 8077 (base+300) and 7778 (base+1) from the debug port, and with a step of 100 group 3's debug port 8077 would equal group 0's umbrella port.
+- [x] 2.1 Groups are **Maven profiles** in `liberty-maven-plugin/pom.xml`: `it-windows-1..4` and `it-linux-1..6`. Each has `<pomIncludes>` (its ITs), `it.group` (output suffix, so clone dir `target/it-<profile suffix>`), `it.setup.include=none/pom.xml` (no setup run) and, for the `dev-it` shards, `dev.it.classes`. Nothing but Maven profiles and `-P`/`-D` arguments is needed to run a group; no Python, YAML or generated file is committed. Ports are not in the profile; the pipeline passes `-Dit.http.port` etc. Group n uses http 9080+100n, https 9443+100n, debug 7777+10n (step 10, because `dev-it` derives 7077, 8077 and 7778 from its debug port). Caveat: debug ports of groups 1-5 (7787-7827) are outside the range Q4 confirmed free.
   - Caveat: debug ports of groups 1-5 (7787-7827 and the derived 7087-7127) are outside the range confirmed free in Q4 (7877-8577). The Phase 0 pre-flight must check the ports it will use, and Q4 needs a follow-up answer.
-- [x] 2.2 `jenkins/tools/it_groups.py generate` packs by longest processing time from median successful times in `it-durations.csv` (`dev-it` by class from `dev-it-class-durations.csv`, scaled so the total equals the Linux `dev-it` median of 3,382 s). An IT with no time on a platform gets the other platform's time times the measured Windows/Linux ratio, else 60 s. Result with the defaults (Windows 4 groups, Linux 6 groups, `dev-it` in 4 shards): Windows about 4,480-4,510 s per group (75 min, serial Windows times, so contention will stretch them), Linux about 1,350-1,364 s (23 min). Appendix A is superseded by the generated file.
+- [x] 2.2 The group contents were produced once by longest-processing-time packing of median successful times in `it-durations.csv` (`dev-it` by class from `jenkins/dev-it-class-durations.csv`, scaled to the Linux `dev-it` median of 3,382 s; 4 Windows groups, 6 Linux groups with `dev-it` in 4 shards). Estimates: Windows about 4,480-4,510 s per group, Linux about 1,350-1,364 s. The packer was a throwaway script and is not kept. To re-balance (2.5), move `<pomInclude>` lines between profiles. Appendix A is superseded by the profiles.
 - [ ] 2.3 Constraints that must hold:
   - [x] Share a group because of fixed `~/.m2` coordinates: `kernel-install-feature-test` + `verify-user-feature-it`, and two more pairs the validator found: `alt-outputdir-it` + `loose-config-it`, and `basic-runtime-properties-dependency-mgmt-it` + `basic-runtime-properties-pom-override-it` (same groupId, artifactId and version).
   - [x] `dev-it` is split into class-based shards; the five classes that run `mvn install` (`MultiModuleM2InstalledTest`, `MultiModuleRarPreInstalledTest`, `MultiModuleRarUpstreamTest`, `MultiModuleRunInstallEarTest`, `MultiModuleRunM2InstalledTest`) stay in one shard. `DevToolchainTest` alone is about a third of `dev-it`, so it fixes the shard length.
   - [x] `setup` is not in any group (`runOnce`); it runs once per node beforehand (Phase 3).
   - [x] ITs excluded for a platform or runtime are filtered per combination at run time. The checker reads the effective `pomExcludes` from `liberty-maven-plugin/pom.xml` and fails if they differ from the `excluded` lists. **Note for Phase 3:** `-Dinvoker.test` replaces `pomExcludes`, so a group run must not pass an excluded IT; the pipeline gets the filtered list from `it_groups.py select`.
   - [x] Java 17+-only ITs (`compile-jsp-source-17-*`, `springboot-3-tests`, `springboot-4-tests`, `toolchain-java-warning-jvmoption-*`) are only scheduled on Java 17+.
-- [x] 2.4 Added `jenkins/check-it-groups.sh` (calls `it_groups.py check`; needs PyYAML). Checked to fail when an IT is removed from a group, when a `together` pair is split, when a new IT directory is added, and when a `dev-it` class is dropped. It also fails if two ITs share Maven coordinates but sit in different groups. Not wired into Jenkins yet. Original text: every IT directory must be in exactly one group or excluded for the platform, runtime and Java version. A new IT can then never be silently dropped. (Today, `dev-container-it` and `feature-generator-it` already are; list them as explicit "not run" entries.)
+- [x] 2.4 Replaced: the Python checker is not committed. Coverage was verified once (every IT in exactly one group per platform, none listed twice, the shared `~/.m2` pairs together). A new IT is run by no group until it is added to a profile; check this in review. Original idea: a script that fails when an IT is in no group.
 - [ ] 2.5 Re-balance after the first parallel runs using the real per-group times.
 
 ### Phase 3: pipeline execution
@@ -223,7 +223,7 @@ Defaults stay 9080/9443/7777, so nothing changes until a port is passed in. Work
 - [x] 3.1 (Windows only; Linux still runs the old serial stages) Split "Full Verification Tests" into: build and install with `-DskipITs`, the `setup` IT once, and the group runs.
 - [ ] 3.2 Warm shared caches once before fan-out: Maven wrapper distribution, Liberty kernel zip, feature signing keys, so concurrent first downloads cannot corrupt shared files.
 - [x] 3.3 `MAVEN_ARGS=-Daether.syncContext.named.factory=file-lock -Daether.syncContext.named.nameMapper=file-gav` is set for the group runs. **The factory alone fails** ("FileLockNamedLockFactory lock factory requires FS friendly NameMapper"), so both options are needed. Verified with the wrapper's Maven 3.9.9 (the pipeline's `Maven 3.9.6` tool is only used for ci.ant/ci.common).
-- [~] 3.4 (Windows done) Read `jenkins/it-groups.yaml` in `buildPipeline.groovy` and build a `parallel` map, heaviest groups first, `failFast: false`.
+- [~] 3.4 (Windows done) `buildPipeline.groovy` builds the group list from `itGroupCount(platform)` (Windows 4, Linux 1 = serial) and runs a Jenkins `parallel` map, one `invoker:run -P<profile>` each, `failFast: false`. Changing the number of groups means adding profiles and changing that function.
   - [x] 3.4.1 Windows: all groups in the same node (topology A).
   - [ ] 3.4.2 Linux: one node per group (topology B), or the same node if a larger pod template is approved (topology C).
 - [x] 3.5 Each group run gets: its own `-Dinvoker.test`, its own clone directory `target/it-<group>` (one level under `target/`), its own report and `build.log` location, and its own ports.
@@ -302,11 +302,9 @@ Without sharding `dev-it`, Linux cannot go below about 56 minutes whatever K is.
 |---|---|
 | `jenkins/PARALLEL_IT_PLAN.md` | This plan |
 | `jenkins/it-durations.csv` | Added: per-IT timings from the 7 logs |
-| `jenkins/tools/it_groups.py` | New: generates, checks and selects groups (`generate`, `check`, `select`) |
+| `liberty-maven-plugin/pom.xml` | Per-group profiles `it-<platform>-<n>` (pomIncludes), `it-before-java17` (replaces the Java 17+ entries in every profile's pomExcludes), invoker properties for per-group output, ports and setup |
 | `jenkins/it-port-inventory.csv` | New: verified port usage per IT |
-| `jenkins/it-groups.yaml` | New: group definitions and port blocks |
 | `jenkins/check-no-hardcoded-ports.sh` | New: guard against literal ports |
-| `jenkins/check-it-groups.sh` | New: validates group coverage |
 | `jenkins/buildPipeline.groovy` | Pre-flight, split stages, parallel groups, de-duplication, safer reporting |
 | `liberty-maven-plugin/pom.xml` | Invoker properties for per-group runs, port pass-through |
 | `liberty-maven-plugin/src/it/**` | Port parameterization (Phase 1) and `dev-it` sharding |
@@ -342,6 +340,7 @@ Note: these Linux lists combine all Linux runs and runtimes. The `ol` runtime sk
 
 ## Phase 3 trial notes (macOS, local)
 
-- Groups are separate `invoker:run` executions with `-Dit.setup.include=none/pom.xml`, `-Dit.clone.dir`, `-Dit.reports.dir` and their own ports. `setup` runs once beforehand; the new properties are in `liberty-maven-plugin/pom.xml`.
-- Trial: `it_groups.py select` for Windows / wlp / Java 8 (4 groups, 72 ITs) with `file-lock` + `file-gav`: setup 15 s, then all 4 groups at once, **72 of 72 ITs passed**, groups took 305-411 s each, 426 s in total (serial would be about 1,300 s). Machine load average reached 39, so this also ran under heavy CPU contention.
-- **Limits of this trial:** the dummy listeners on 9080/9443/7777 were not running (an earlier cancelled run killed them), so group 1 used the default ports. It shows that four groups on four port blocks do not collide, but not that every IT ignores the defaults (the earlier single-group trap runs show that). Windows-only ITs, `dev-it` and Linux were not part of it. `buildPipeline.groovy` parses, and `selectItGroups` returns the same groups as `it_groups.py select`, but the pipeline itself has not run on Jenkins.
+- A group is `./mvnw -Ponline-its,it-windows-N -Druntime=.. -DruntimeVersion=.. -pl liberty-maven-plugin invoker:run -Dit.http.port=.. -Dit.https.port=.. -Dit.debug.port=..`. `setup` runs once before the groups (`-Dinvoker.test=setup -Dit.group=-setup`).
+- Trial with the committed profiles: Windows groups 1-4 side by side (wlp 25.0.0.12, JDK 21), ports shifted by +100 (9180/9543/7877 and up) while dummy listeners held 9080, 9443 and 7777: setup 14 s, **79 of 79 ITs passed**, groups finished in 399-417 s, 417 s in total. `file-lock` needs `-Daether.syncContext.named.nameMapper=file-gav` as well, or Maven fails with "requires FS friendly NameMapper".
+- `it-before-java17` (activates on a JDK older than 17) excludes the Java 17+ ITs. Checked with the effective POM: JDK 8 excludes them, JDK 21 does not. This replaces the separate Java 17+ stage, so `setup` now runs once on every combination.
+- **Not covered:** Windows itself, `dev-it`/Linux groups, the Jenkins `bat` quoting. `buildPipeline.groovy` parses but has not run on Jenkins.

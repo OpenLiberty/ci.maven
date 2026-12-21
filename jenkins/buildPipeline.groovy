@@ -46,40 +46,12 @@ def mvn(String args) {
     }
 }
 
-// The IT groups that run for one platform / runtime / Java version, from jenkins/it-groups.yaml
-// (generated and validated by jenkins/tools/it_groups.py, see jenkins/PARALLEL_IT_PLAN.md).
-// invoker.test replaces the pomExcludes of the profiles, so a group must only list ITs that are
-// not excluded for this combination. Each group also gets its own port block.
-def selectItGroups(Map groupsCfg, String platform, String runtime, String javaVersion) {
-
-    def skip = [] as Set
-    skip.addAll(groupsCfg.never)
-    skip.addAll(groupsCfg.excluded["${platform}-${runtime}".toString()])
-    if (javaVersion.toInteger() < 17) {
-        skip.addAll(groupsCfg.java17Plus)
-    }
-
-    def p = groupsCfg.ports
-    def selected = []
-    for (g in groupsCfg.platforms[platform].groups) {
-        def its = []
-        for (name in g.its) {
-            if (!skip.contains(name)) {
-                its << name
-            }
-        }
-        if (its) {
-            selected << [
-                name        : g.name,
-                its         : its,
-                devItClasses: g.devItClasses ?: [],
-                http        : p.httpBase + g.index * p.httpStep,
-                https       : p.httpsBase + g.index * p.httpsStep,
-                debug       : p.debugBase + g.index * p.debugStep
-            ]
-        }
-    }
-    return selected
+// Number of parallel IT groups per platform. A group is a Maven profile (it-<platform>-<n>) in
+// liberty-maven-plugin/pom.xml that lists the ITs it runs. A group's ports are derived from its
+// number so that groups running side by side never share one. Set to 1 to run everything in one
+// invoker run, as before.
+def itGroupCount(String platform) {
+    return platform == 'windows' ? 4 : 1
 }
 
 // Maven arguments shared by the setup run and every group run.
@@ -139,12 +111,15 @@ def run(Map config) {
             // which show up later as 404s in unrelated ITs. Linux pods are fresh per build.
             if (parallelGroups) {
 
-                itGroups = selectItGroups(
-                    readYaml(file: 'jenkins/it-groups.yaml'),
-                    config.platform, config.runtime, config.javaVersion
-                )
-                for (g in itGroups) {
-                    echo "IT group ${g.name}: ${g.its.size()} ITs, http ${g.http}, https ${g.https}, debug ${g.debug}"
+                // Group n uses http 9080+100n, https 9443+100n and debug 7777+10n. The debug step is
+                // 10 because dev-it derives further debug ports from its own (-700, +300 and +1).
+                for (n in 0..<itGroupCount(config.platform)) {
+                    itGroups << [
+                        profile: "it-${config.platform}-${n + 1}".toString(),
+                        http   : 9080 + 100 * n,
+                        https  : 9443 + 100 * n,
+                        debug  : 7777 + 10 * n
+                    ]
                 }
             }
 
@@ -318,35 +293,9 @@ def run(Map config) {
                 // corrupt each other's install, so give every job its own wrapper home.
                 def wrapperHome = "${env.WORKSPACE}/.mvn-user-home"
 
-                if (!parallelGroups && !(config.javaVersion in ['8', '11'])) {
-
-                    stage('Java 17+ Integration Tests') {
-
-                        withEnv([
-                            "JAVA_HOME=${env.JAVA_HOME}",
-                            "PATH+JDK=${env.JAVA_BIN}",
-                            "MAVEN_USER_HOME=${wrapperHome}"
-                        ]) {
-
-                            // Only the ITs that the profiles exclude from the full run below.
-                            // The springboot-{3,4}-appsdirectory-apps-fail-* ITs are not excluded
-                            // there, so matching them here as well ran each of them twice.
-                            def cmd =
-                                "${artifactoryArgs()} " +
-                                '-Ponline-its ' +
-                                '-Dinvoker.streamLogsOnFailures=true ' +
-                                '-Dinvoker.test="*setup*,springboot-3-tests,springboot-4-tests,*compile-jsp-source-17-*,*toolchain-java-warning-jvmoption*" ' +
-                                "-Druntime=${config.runtime} " +
-                                "-DruntimeVersion=${env.RUNTIME_VERSION}"
-
-                            if (isUnix()) {
-                                sh "./mvnw -V verify ${cmd}"
-                            } else {
-                                bat ".\\mvnw.cmd -V verify ${cmd}"
-                            }
-                        }
-                    }
-                }
+                // The ITs that need Java 17 or newer are excluded by the it-before-java17 profile in
+                // liberty-maven-plugin/pom.xml, which activates on the JDK. Every combination therefore
+                // runs them in the one verification run below, and the setup IT runs only once.
 
                 if (parallelGroups) {
 
@@ -369,13 +318,12 @@ def run(Map config) {
                     }
 
                     // The setup IT installs shared artifacts into ~/.m2 and downloads the Liberty runtime.
-                    // Run it once here; the groups are told not to run it (it.setup.include).
+                    // Run it once here; the it-<platform>-<n> profiles do not run it again.
                     stage('Setup IT') {
                         withEnv(jdkEnv) {
                             bat ".\\mvnw.cmd -V invoker:run -pl liberty-maven-plugin ${common} " +
                                 '-Dinvoker.test=setup ' +
-                                '-Dit.clone.dir=\${project.build.directory}/it-setup ' +
-                                '-Dit.reports.dir=\${project.build.directory}/invoker-reports-setup'
+                                '-Dit.group=-setup'
                         }
                     }
 
@@ -384,20 +332,14 @@ def run(Map config) {
                     def branches = [failFast: false]
                     for (g in itGroups) {
                         def group = g
-                        branches[group.name] = {
-                            stage("ITs ${group.name}") {
+                        branches[group.profile] = {
+                            stage("ITs ${group.profile}") {
                                 timeout(time: 150, unit: 'MINUTES') {
                                     withEnv(jdkEnv) {
-                                        def devIt = group.devItClasses ?
-                                            "-Ddev.it.classes=\"${group.devItClasses.join(',')}\" " : ''
                                         bat ".\\mvnw.cmd -V invoker:run -pl liberty-maven-plugin ${common} " +
-                                            '-Dit.setup.include=none/pom.xml ' +
-                                            "-Dinvoker.test=\"${group.its.join(',')}\" " +
-                                            devIt +
+                                            "-P${group.profile} " +
                                             "-Dit.http.port=${group.http} -Dit.https.port=${group.https} " +
-                                            "-Dit.debug.port=${group.debug} " +
-                                            "-Dit.clone.dir=\${project.build.directory}/it-${group.name} " +
-                                            "-Dit.reports.dir=\${project.build.directory}/invoker-reports-${group.name}"
+                                            "-Dit.debug.port=${group.debug}"
                                     }
                                 }
                             }
