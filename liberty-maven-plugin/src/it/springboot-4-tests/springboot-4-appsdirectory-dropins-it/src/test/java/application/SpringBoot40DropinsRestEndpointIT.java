@@ -14,7 +14,7 @@ public class SpringBoot40DropinsRestEndpointIT {
     @Test
     public void testSpringRestBootEndpoint() throws Exception {
 
-        URL requestUrl = new URL("http://localhost:9080/");
+        URL requestUrl = new URL("http://localhost:" + System.getenv().getOrDefault("default_http_port", "9080") + "/");
         HttpURLConnection conn = (HttpURLConnection) requestUrl.openConnection();
 
         if (conn != null) {

@@ -1,0 +1,13 @@
+# ITs that still contain literal 9080/9443 and are converted later (Phase 1, tasks 1.4-1.6).
+# Remove a line when its IT is converted; the guard then protects it.
+dev-it
+dev-container-it
+feature-generator-it
+generate-features-it
+arquillian-tests
+toolchain-run-it
+server-config-props-it
+dev-skip-install-feature-it
+# The test.properties filter value is a URL string that is never connected to.
+appsdirectory-apps-configured-variables-include-it
+appsdirectory-apps-configured-variables-include-looseapp-it

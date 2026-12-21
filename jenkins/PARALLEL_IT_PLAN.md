@@ -181,7 +181,7 @@ Defaults stay 9080/9443/7777, so nothing changes until a port is passed in. Work
   - A per-server `configDropins/overrides/*.xml` declaring `<variable>` + `<httpEndpoint id="defaultHttpEndpoint">` works. Env vars `default_http_port` / `default_https_port` moved it from 9080 to 9180 (checked in `messages.log`, `CWWKO0219I`).
   - **Does not work:** `usr/shared/config/configDropins` (ignored), `bootstrap.properties` with `httpPort` or `default.http.port` for a server with no `httpEndpoint` (stays on 9080).
   - So ITs with **no** `httpEndpoint` in their `server.xml` (the `IMPLICIT_DEFAULT` group) need a per-server dropin file, which is not copied automatically. Remaining question for 1.4: how to put one into each IT's server directory (a shared file copied by the IT's `configDirectory`, or a one-line `<httpEndpoint>` added to each `server.xml`). The one-line edit is the simpler option.
-- [ ] 1.3 Convert the `LITERAL` ITs (32):
+- [x] 1.3 Converted 29 ITs that start a server on 9080/9443 (list below), plus the pilot `loose-config-it`. Trap run on macOS with Open Liberty 26.0.0.6: IT port 9180/9543, dummy listeners on 9080 and 9443, all 29 passed. `basic-it`, `assembly-it` and `assembly-with-code-it` are excluded from the `ol` profile, so they were run with `wlp` 25.0.0.12 (passed). Not yet run on Windows or against the Java 8/WLP matrix. Original list:
   - [ ] 1.3.1 `appsdirectory-apps-configured-*` (3)
   - [ ] 1.3.2 `assembly-it`, `assembly-with-code-it`, `basic-it`
   - [ ] 1.3.3 `config-packagefile-multi-module-runnable-it`
@@ -191,7 +191,8 @@ Defaults stay 9080/9443/7777, so nothing changes until a port is passed in. Work
   - [ ] 1.3.7 `package-type-config-it`, `package-type-config-new-posix-it`, `skip-start-server-it`
   - [ ] 1.3.8 `springboot-*` (7)
   - [ ] 1.3.9 `toolchain-java-warning-*` and `toolchain-start-status-it` (7)
-- [ ] 1.4 Convert the `IMPLICIT_DEFAULT` ITs (34) using the mechanism chosen in 1.2. Handle `appsdirectory-configdropins-it` and `server-config-props-it` by hand because they test config merging.
+- [x] 1.4a Done for the 14 ITs whose test code connects to the port and whose `server.xml` had no `httpEndpoint`: a 3-line `<variable>` + `<httpEndpoint>` block was added. The other ITs without an endpoint never connect to a port (`no-test` in the inventory), so they were left alone.
+- [ ] 1.4 (rest) Convert the `IMPLICIT_DEFAULT` ITs (34) using the mechanism chosen in 1.2. Handle `appsdirectory-configdropins-it` and `server-config-props-it` by hand because they test config merging.
 - [ ] 1.5 Convert the `MIXED` ITs: `arquillian-tests`, `server-config-props-it`, `dev-skip-install-feature-it`, `generate-features-it`, `toolchain-run-it`.
 - [ ] 1.6 **`dev-it`** (largest Linux item):
   - [ ] 1.6.1 Spike: decide how per-shard ports reach the `mvn liberty:dev` subprocess (env var such as `MAVEN_OPTS`, or appending `-D` flags in `BaseDevTest.buildProcess`).
@@ -199,7 +200,7 @@ Defaults stay 9080/9443/7777, so nothing changes until a port is passed in. Work
   - [ ] 1.6.3 Make debug ports (7777 default, 7077, 8077) configurable per shard.
   - [ ] 1.6.4 Check that the `~/.m2`-touching classes (`MultiModuleM2InstalledTest`, `MultiModuleRarPreInstalledTest`, `MultiModuleRarUpstreamTest`, `MultiModuleRunInstallEarTest`, `MultiModuleRunM2InstalledTest`) can share a shard or need their own.
   - [ ] 1.6.5 Add a way to run a subset of classes (for example failsafe `-Dit.test=` or several executions) so shards can be defined by class lists.
-- [ ] 1.7 Add a guard script (`jenkins/check-no-hardcoded-ports.sh`) that fails if a literal `9080`, `9443` or `7777` appears in `src/it` outside an allow-list. Run it in CI.
+- [x] 1.7 `jenkins/check-no-hardcoded-ports.sh` plus `jenkins/hardcoded-ports-allowlist.txt` (ITs still to convert). Checked to fail when a literal is reintroduced. Not yet wired into the Jenkins pipeline. Add a guard script (`jenkins/check-no-hardcoded-ports.sh`) that fails if a literal `9080`, `9443` or `7777` appears in `src/it` outside an allow-list. Run it in CI.
 - [ ] 1.8 Trap run: run the whole suite serially with `-Ddefault.http.port=9180 -Ddefault.https.port=9543 -DdebugPort=7877` while a dummy listener holds 9080, 9443 and 7777. Any IT that still touches the defaults fails visibly.
 - [ ] 1.9 Run the full suite once with default ports on Linux and Windows to confirm no regression.
 

@@ -11,7 +11,7 @@ public class SpringBoot40ServerXmlNodeRestEndpointIT {
     
     @Test
     public void testHealthEndpoint() throws Exception {
-        URL url = new URL("http://localhost:9080/health");
+        URL url = new URL("http://localhost:" + System.getenv().getOrDefault("default_http_port", "9080") + "/health");
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
         conn.setRequestMethod("GET");
         

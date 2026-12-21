@@ -30,7 +30,7 @@ public class EndpointTest {
 
     @BeforeClass
     public static void init() {
-        URL = "http://localhost:9080/deploy-app/servlet";
+        URL = "http://localhost:" + System.getenv().getOrDefault("default_http_port", "9080") + "/deploy-app/servlet";
     }
 
     @Test

@@ -17,7 +17,7 @@ import net.wasdev.wlp.maven.test.support.HttpUtils;
 
 public class PluginWARTest {
 
-    private String baseURL = "http://localhost:9080/";
+    private String baseURL = "http://localhost:" + System.getenv().getOrDefault("default_http_port", "9080") + "/";
 
     @Test
     public void testWAR() throws Exception {
