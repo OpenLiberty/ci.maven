@@ -46,12 +46,33 @@ def mvn(String args) {
     }
 }
 
-// Number of parallel IT groups per platform. A group is a Maven profile (it-<platform>-<n>) in
-// liberty-maven-plugin/pom.xml that lists the ITs it runs. A group's ports are derived from its
-// number so that groups running side by side never share one. Set to 1 to run everything in one
-// invoker run, as before.
+// Number of IT groups per platform. A group is a Maven profile (it-<platform>-<n>) in
+// liberty-maven-plugin/pom.xml that lists the ITs it runs, so this must match the profiles there.
+// A group's ports are derived from its number, so groups running side by side never share one.
 def itGroupCount(String platform) {
-    return platform == 'windows' ? 4 : 1
+    return platform == 'windows' ? 4 : 6
+}
+
+// Windows always runs the ITs as groups. Linux does so only when the job sets IT_PARALLEL=true
+// (for a pod that has the CPU and memory for it); otherwise it runs the ITs in one serial run.
+def useItGroups(String platform) {
+    return platform == 'windows' || env.IT_PARALLEL == 'true'
+}
+
+// How many groups run at the same time. IT_CONCURRENCY (a job or folder environment variable)
+// lowers it for small agents; the remaining groups then wait for a free slot.
+def itConcurrency(int groups) {
+    def requested = (env.IT_CONCURRENCY ?: '').trim()
+    return requested.isInteger() ? Math.max(1, Math.min(groups, requested.toInteger())) : groups
+}
+
+// Runs Maven through the wrapper with a shell suited to the agent OS.
+def mvnw(String args) {
+    if (isUnix()) {
+        sh "./mvnw ${args}"
+    } else {
+        bat ".\\mvnw.cmd ${args}"
+    }
 }
 
 // Maven arguments shared by the setup run and every group run.
@@ -80,9 +101,9 @@ def run(Map config) {
         time: config.platform == 'windows' ? 360 : 240,
         unit: 'MINUTES'
     ) {
-        // Windows runs the integration tests as parallel groups (see jenkins/PARALLEL_IT_PLAN.md);
-        // Linux still runs them as one serial invoker run until its topology is decided.
-        def parallelGroups = config.platform == 'windows'
+        // The integration tests run as groups (see jenkins/PARALLEL_IT_PLAN.md) on Windows, and on
+        // Linux when IT_PARALLEL=true; otherwise Linux runs them as one serial invoker run.
+        def parallelGroups = useItGroups(config.platform)
         def itGroups = []
 
         try {
@@ -105,6 +126,15 @@ def run(Map config) {
             stage('Checkout Project') {
 
                 checkout scm
+            }
+
+            // Cheap source checks. A literal 9080/9443 in an IT would make parallel groups collide.
+            if (isUnix()) {
+
+                stage('Check IT ports') {
+
+                    sh 'bash jenkins/check-no-hardcoded-ports.sh'
+                }
             }
 
             // Shared Windows agents can hold Liberty servers or listeners from earlier runs,
@@ -313,7 +343,7 @@ def run(Map config) {
                     // unpacks the Maven wrapper into wrapperHome, so the groups below do not race on it.
                     stage('Build Plugin') {
                         withEnv(jdkEnv) {
-                            bat ".\\mvnw.cmd -V install ${common} -Dinvoker.skip=true"
+                            mvnw("-V install ${common} -Dinvoker.skip=true")
                         }
                     }
 
@@ -321,31 +351,65 @@ def run(Map config) {
                     // Run it once here; the it-<platform>-<n> profiles do not run it again.
                     stage('Setup IT') {
                         withEnv(jdkEnv) {
-                            bat ".\\mvnw.cmd -V invoker:run -pl liberty-maven-plugin ${common} " +
-                                '-Dinvoker.test=setup ' +
-                                '-Dit.group=-setup'
+                            mvnw("-V invoker:run -pl liberty-maven-plugin ${common} " +
+                                '-Dinvoker.test=setup -Dit.group=-setup')
                         }
                     }
 
                     // Groups run side by side, each in its own clone directory (exactly one level under
-                    // target/) and port block. failFast stays off so every group reports its result.
-                    def branches = [failFast: false]
-                    for (g in itGroups) {
-                        def group = g
-                        branches[group.profile] = {
-                            stage("ITs ${group.profile}") {
-                                timeout(time: 150, unit: 'MINUTES') {
-                                    withEnv(jdkEnv) {
-                                        bat ".\\mvnw.cmd -V invoker:run -pl liberty-maven-plugin ${common} " +
-                                            "-P${group.profile} " +
-                                            "-Dit.http.port=${group.http} -Dit.https.port=${group.https} " +
-                                            "-Dit.debug.port=${group.debug}"
+                    // target/) and port block. IT_CONCURRENCY workers take groups from a shared queue.
+                    // failFast stays off so every group reports its result, then a failed group fails
+                    // the build below.
+                    def queue = []
+                    queue.addAll(itGroups)
+                    def results = [:]
+                    def workers = [failFast: false]
+                    int workerCount = itConcurrency(itGroups.size())
+
+                    for (int w = 1; w <= workerCount; w++) {
+                        workers["worker-${w}"] = {
+                            while (queue) {
+                                def group = queue.remove(0)
+                                def started = System.currentTimeMillis()
+                                try {
+                                    stage("ITs ${group.profile}") {
+                                        timeout(time: 150, unit: 'MINUTES') {
+                                            withEnv(jdkEnv) {
+                                                mvnw("-V invoker:run -pl liberty-maven-plugin ${common} " +
+                                                    "-P${group.profile} " +
+                                                    "-Dit.http.port=${group.http} -Dit.https.port=${group.https} " +
+                                                    "-Dit.debug.port=${group.debug}")
+                                            }
+                                        }
                                     }
+                                    results[group.profile] = 'SUCCESS'
+                                } catch (org.jenkinsci.plugins.workflow.steps.FlowInterruptedException e) {
+                                    // Build aborted or a timeout fired: stop taking groups.
+                                    results[group.profile] = 'ABORTED'
+                                    throw e
+                                } catch (Throwable e) {
+                                    // Record it and carry on, so the other groups still run and report.
+                                    results[group.profile] = 'FAILED'
+                                    echo "IT group ${group.profile} failed: ${e.message}"
                                 }
+                                echo "IT group ${group.profile}: ${results[group.profile]} in " +
+                                    "${((System.currentTimeMillis() - started) / 60000).toInteger()} min"
                             }
                         }
                     }
-                    parallel branches
+
+                    parallel workers
+
+                    echo 'IT group results: ' + results.toString()
+                    def failedGroups = []
+                    for (entry in results) {
+                        if (entry.value != 'SUCCESS') {
+                            failedGroups << entry.key
+                        }
+                    }
+                    if (failedGroups) {
+                        error "Integration test groups failed: ${failedGroups.join(', ')}"
+                    }
 
                 } else {
 
