@@ -30,7 +30,8 @@ public class EndpointTest {
 
     @BeforeClass
     public static void init() {
-        URL = "http://localhost:9080/loose-config-it/servlet";
+        String port = System.getenv("default_http_port");
+        URL = "http://localhost:" + (port == null || port.isEmpty() ? "9080" : port) + "/loose-config-it/servlet";
     }
 
     @Test

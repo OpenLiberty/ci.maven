@@ -171,8 +171,16 @@ Proposed default: A on Windows, B on Linux. The group definitions are the same f
 
 Defaults stay 9080/9443/7777, so nothing changes until a port is passed in. Work in small commits, one per IT family.
 
-- [ ] 1.1 Define the convention in one place: `default.http.port`, `default.https.port`, `debugPort`, passed as `liberty.var.*` for `server.xml` and as system properties to failsafe/surefire.
-- [ ] 1.2 Spike: confirm a `configDropins/overrides` fragment (or equivalent) sets `defaultHttpEndpoint` for ITs that rely on Liberty's default port, without editing every `server.xml`.
+- [x] 1.1 Convention (verified on `loose-config-it`):
+  - Maven properties `it.http.port` / `it.https.port` (defaults 9080 / 9443) are defined in `liberty-maven-plugin/pom.xml`.
+  - The `online-its` invoker config exports them to every IT as the **environment variables** `default_http_port` / `default_https_port`.
+  - Liberty reads those variables itself, so `server.xml` uses `<variable name="default.http.port" defaultValue="9080"/>` and `${default.http.port}`. No plugin change is needed.
+  - Test code reads `System.getenv("default_http_port")` and falls back to 9080.
+  - Why environment variables and not `-D`: they pass through the invoker, Maven, failsafe's forked JVM and `bash -c` subprocesses (the `dev-it` case) without any wiring. Debug port is not covered yet (1.6.3).
+- [x] 1.2 Spike done on a bare Open Liberty 26.0.0.6 server. Results:
+  - A per-server `configDropins/overrides/*.xml` declaring `<variable>` + `<httpEndpoint id="defaultHttpEndpoint">` works. Env vars `default_http_port` / `default_https_port` moved it from 9080 to 9180 (checked in `messages.log`, `CWWKO0219I`).
+  - **Does not work:** `usr/shared/config/configDropins` (ignored), `bootstrap.properties` with `httpPort` or `default.http.port` for a server with no `httpEndpoint` (stays on 9080).
+  - So ITs with **no** `httpEndpoint` in their `server.xml` (the `IMPLICIT_DEFAULT` group) need a per-server dropin file, which is not copied automatically. Remaining question for 1.4: how to put one into each IT's server directory (a shared file copied by the IT's `configDirectory`, or a one-line `<httpEndpoint>` added to each `server.xml`). The one-line edit is the simpler option.
 - [ ] 1.3 Convert the `LITERAL` ITs (32):
   - [ ] 1.3.1 `appsdirectory-apps-configured-*` (3)
   - [ ] 1.3.2 `assembly-it`, `assembly-with-code-it`, `basic-it`

@@ -19,6 +19,12 @@
         <maven>${maven.version}</maven>
     </prerequisites>
 
+    <properties>
+        <!-- Ports for the integration tests; override per group (jenkins/PARALLEL_IT_PLAN.md) -->
+        <it.http.port>9080</it.http.port>
+        <it.https.port>9443</it.https.port>
+    </properties>
+
     <repositories>
         <!-- Configure Sonatype OSS Maven snapshots repository when using snapshots -->
         <repository>
@@ -200,6 +206,13 @@
                             </profiles>
                             <streamLogsOnFailures>true</streamLogsOnFailures>
                             <mavenOpts>-Dfile.encoding=UTF-8</mavenOpts>
+                            <!-- Per-group ports (jenkins/PARALLEL_IT_PLAN.md). Liberty reads default_http_port
+                                 and default_https_port itself as server variables ${default.http.port} and
+                                 ${default.https.port}; the IT test JVMs read the same environment variables. -->
+                            <environmentVariables>
+                                <default_http_port>${it.http.port}</default_http_port>
+                                <default_https_port>${it.https.port}</default_https_port>
+                            </environmentVariables>
                             <postBuildHookScript>cleanTest</postBuildHookScript>
                         </configuration>
                         <executions>
