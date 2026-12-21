@@ -15,6 +15,7 @@
  */
 
 import static org.junit.Assert.*;
+import static java.util.Optional.ofNullable;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -29,7 +30,7 @@ import org.junit.Test;
  *
  */
 public class VerifyMainAppIT {
-    private static final String HTTP_PORT = System.getenv().getOrDefault("default_http_port", "9080");
+    private static final String HTTP_PORT = ofNullable(System.getenv("default_http_port")).orElse("9080");
     public static final String ARQUILLIAN_XML_LOCATION = "target/test-classes/arquillian.xml";
 
     @Test

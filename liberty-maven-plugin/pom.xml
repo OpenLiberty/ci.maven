@@ -483,7 +483,6 @@
                                 <pomInclude>springboot-3-appsdirectory-apps-fail-include-it/pom.xml</pomInclude>
                                 <pomInclude>springboot-4-appsdirectory-apps-fail-runtimeurl-it/pom.xml</pomInclude>
                                 <pomInclude>toolchain-invalid-jdk-it/pom.xml</pomInclude>
-                                <pomInclude>toolchain-java-warning-jvmoption-property-it/pom.xml</pomInclude>
                                 <pomInclude>toolchain-java-warning-server-env-merge-it/pom.xml</pomInclude>
                             </pomIncludes>
                         </configuration>
@@ -520,7 +519,6 @@
                                 <pomInclude>merge-server-env-ltpa-it/pom.xml</pomInclude>
                                 <pomInclude>merge-server-env-verbatim-it/pom.xml</pomInclude>
                                 <pomInclude>start-missing-server-dir-it/pom.xml</pomInclude>
-                                <pomInclude>toolchain-java-warning-jvmoption-custom-file-it/pom.xml</pomInclude>
                                 <pomInclude>toolchain-java-warning-server-env-custom-file-it/pom.xml</pomInclude>
                                 <pomInclude>verify-user-feature-it/pom.xml</pomInclude>
                             </pomIncludes>
@@ -552,14 +550,12 @@
                                 <pomInclude>assembly-artifact-it/pom.xml</pomInclude>
                                 <pomInclude>assembly-it/pom.xml</pomInclude>
                                 <pomInclude>assembly-with-code-it/pom.xml</pomInclude>
-                                <pomInclude>compile-jsp-source-17-jakarta-it/pom.xml</pomInclude>
                                 <pomInclude>deploy-loose-config-it/pom.xml</pomInclude>
                                 <pomInclude>loose-war-ejb-type-it/pom.xml</pomInclude>
                                 <pomInclude>merge-server-env-it/pom.xml</pomInclude>
                                 <pomInclude>package-type-config-new-posix-it/pom.xml</pomInclude>
                                 <pomInclude>server-param-configdir-not-override-it/pom.xml</pomInclude>
                                 <pomInclude>springboot-3-appsdirectory-apps-fail-it/pom.xml</pomInclude>
-                                <pomInclude>toolchain-java-warning-jvmoption-file-it/pom.xml</pomInclude>
                                 <pomInclude>toolchain-start-status-it/pom.xml</pomInclude>
                             </pomIncludes>
                         </configuration>
@@ -587,7 +583,6 @@
                                 <pomInclude>assembly-archive-update-it/pom.xml</pomInclude>
                                 <pomInclude>basic-it/pom.xml</pomInclude>
                                 <pomInclude>compile-jsp-it/pom.xml</pomInclude>
-                                <pomInclude>compile-jsp-source-17-it/pom.xml</pomInclude>
                                 <pomInclude>deploy-loose-config-apps-it/pom.xml</pomInclude>
                                 <pomInclude>deploy-loose-config-exploded-it/pom.xml</pomInclude>
                                 <pomInclude>dev-skip-install-feature-it/pom.xml</pomInclude>
@@ -595,11 +590,35 @@
                                 <pomInclude>preserve-usr-dir-it/pom.xml</pomInclude>
                                 <pomInclude>server-param-default-it/pom.xml</pomInclude>
                                 <pomInclude>skip-start-server-it/pom.xml</pomInclude>
-                                <pomInclude>springboot-3-tests/pom.xml</pomInclude>
                                 <pomInclude>springboot-4-appsdirectory-apps-fail-it/pom.xml</pomInclude>
-                                <pomInclude>springboot-4-tests/pom.xml</pomInclude>
                                 <pomInclude>springboot-tests/pom.xml</pomInclude>
                                 <pomInclude>toolchain-java-warning-env-property-it/pom.xml</pomInclude>
+                            </pomIncludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>it-windows-java17</id>
+            <properties>
+                <it.group>-windows-java17</it.group>
+                <it.setup.include>none/pom.xml</it.setup.include>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-invoker-plugin</artifactId>
+                        <configuration>
+                            <pomIncludes>
+                                <pomInclude>compile-jsp-source-17-it/pom.xml</pomInclude>
+                                <pomInclude>compile-jsp-source-17-jakarta-it/pom.xml</pomInclude>
+                                <pomInclude>springboot-3-tests/pom.xml</pomInclude>
+                                <pomInclude>springboot-4-tests/pom.xml</pomInclude>
+                                <pomInclude>toolchain-java-warning-jvmoption-custom-file-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-java-warning-jvmoption-file-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-java-warning-jvmoption-property-it/pom.xml</pomInclude>
                             </pomIncludes>
                         </configuration>
                     </plugin>
@@ -664,7 +683,6 @@
                                 <pomInclude>package-type-config-new-posix-it/pom.xml</pomInclude>
                                 <pomInclude>springboot-4-appsdirectory-apps-fail-it/pom.xml</pomInclude>
                                 <pomInclude>springboot-4-appsdirectory-apps-fail-runtimeurl-it/pom.xml</pomInclude>
-                                <pomInclude>springboot-4-tests/pom.xml</pomInclude>
                                 <pomInclude>springboot-tests/pom.xml</pomInclude>
                             </pomIncludes>
                         </configuration>
@@ -690,7 +708,6 @@
                                 <pomInclude>appsdirectory-apps-notconfigured-it/pom.xml</pomInclude>
                                 <pomInclude>appsdirectory-set-appz-notconfigured-it/pom.xml</pomInclude>
                                 <pomInclude>assembly-it/pom.xml</pomInclude>
-                                <pomInclude>compile-jsp-source-17-it/pom.xml</pomInclude>
                                 <pomInclude>config-packagefile-multi-module-runnable-it/pom.xml</pomInclude>
                                 <pomInclude>deploy-loose-config-exploded-it/pom.xml</pomInclude>
                                 <pomInclude>dev-it/pom.xml</pomInclude>
@@ -699,7 +716,6 @@
                                 <pomInclude>package-type-config-it/pom.xml</pomInclude>
                                 <pomInclude>server-config-props-it/pom.xml</pomInclude>
                                 <pomInclude>toolchain-invalid-jdk-it/pom.xml</pomInclude>
-                                <pomInclude>toolchain-java-warning-jvmoption-custom-file-it/pom.xml</pomInclude>
                                 <pomInclude>toolchain-java-warning-server-env-custom-file-it/pom.xml</pomInclude>
                             </pomIncludes>
                         </configuration>
@@ -734,7 +750,6 @@
                                 <pomInclude>merge-server-env-it/pom.xml</pomInclude>
                                 <pomInclude>skip-start-server-it/pom.xml</pomInclude>
                                 <pomInclude>start-missing-server-dir-it/pom.xml</pomInclude>
-                                <pomInclude>toolchain-java-warning-jvmoption-property-it/pom.xml</pomInclude>
                                 <pomInclude>verify-user-feature-it/pom.xml</pomInclude>
                             </pomIncludes>
                         </configuration>
@@ -760,7 +775,6 @@
                                 <pomInclude>appsdirectory-set-appz-configured-it/pom.xml</pomInclude>
                                 <pomInclude>assembly-artifact-it/pom.xml</pomInclude>
                                 <pomInclude>basic-it/pom.xml</pomInclude>
-                                <pomInclude>compile-jsp-source-17-jakarta-it/pom.xml</pomInclude>
                                 <pomInclude>config-directory-it/pom.xml</pomInclude>
                                 <pomInclude>config-packagefile-runnable-it/pom.xml</pomInclude>
                                 <pomInclude>deploy-loose-config-apps-it/pom.xml</pomInclude>
@@ -768,7 +782,6 @@
                                 <pomInclude>include-from-bootstrap-it/pom.xml</pomInclude>
                                 <pomInclude>preserve-usr-dir-it/pom.xml</pomInclude>
                                 <pomInclude>server-param-default-it/pom.xml</pomInclude>
-                                <pomInclude>springboot-3-tests/pom.xml</pomInclude>
                                 <pomInclude>toolchain-start-status-it/pom.xml</pomInclude>
                             </pomIncludes>
                         </configuration>
@@ -801,9 +814,34 @@
                                 <pomInclude>server-param-configdir-not-override-it/pom.xml</pomInclude>
                                 <pomInclude>springboot-3-appsdirectory-apps-fail-include-it/pom.xml</pomInclude>
                                 <pomInclude>toolchain-autodiscovery-it/pom.xml</pomInclude>
-                                <pomInclude>toolchain-java-warning-jvmoption-file-it/pom.xml</pomInclude>
                                 <pomInclude>toolchain-java-warning-server-env-merge-it/pom.xml</pomInclude>
                                 <pomInclude>toolchain-run-it/pom.xml</pomInclude>
+                            </pomIncludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>it-linux-java17</id>
+            <properties>
+                <it.group>-linux-java17</it.group>
+                <it.setup.include>none/pom.xml</it.setup.include>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-invoker-plugin</artifactId>
+                        <configuration>
+                            <pomIncludes>
+                                <pomInclude>compile-jsp-source-17-it/pom.xml</pomInclude>
+                                <pomInclude>compile-jsp-source-17-jakarta-it/pom.xml</pomInclude>
+                                <pomInclude>springboot-3-tests/pom.xml</pomInclude>
+                                <pomInclude>springboot-4-tests/pom.xml</pomInclude>
+                                <pomInclude>toolchain-java-warning-jvmoption-custom-file-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-java-warning-jvmoption-file-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-java-warning-jvmoption-property-it/pom.xml</pomInclude>
                             </pomIncludes>
                         </configuration>
                     </plugin>

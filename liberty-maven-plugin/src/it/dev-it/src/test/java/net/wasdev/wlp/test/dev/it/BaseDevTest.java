@@ -18,6 +18,7 @@ package net.wasdev.wlp.test.dev.it;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertEquals;
+import static java.util.Optional.ofNullable;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -71,12 +72,12 @@ public class BaseDevTest {
    static Process process;
    // Ports for this test run. The defaults are used when a test is run on its own; the Jenkins groups
    // pass a different block through environment variables (see jenkins/PARALLEL_IT_PLAN.md).
-   final static String HTTP_PORT = System.getenv().getOrDefault("default_http_port", "9080");
-   final static String HTTPS_PORT = System.getenv().getOrDefault("default_https_port", "9443");
+   final static String HTTP_PORT = ofNullable(System.getenv("default_http_port")).orElse("9080");
+   final static String HTTPS_PORT = ofNullable(System.getenv("default_https_port")).orElse("9443");
    // second server of MultipleConcurrentLibertyModulesPlTest (ear2); 9081/9444 by default
    final static String HTTP_PORT2 = String.valueOf(Integer.parseInt(HTTP_PORT) + 1);
    final static String HTTPS_PORT2 = String.valueOf(Integer.parseInt(HTTPS_PORT) + 1);
-   final static int DEBUG_PORT = Integer.parseInt(System.getenv().getOrDefault("default_debug_port", "7777"));
+   final static int DEBUG_PORT = Integer.parseInt(ofNullable(System.getenv("default_debug_port")).orElse("7777"));
    final static int DEBUG_PORT2 = DEBUG_PORT + 1;
    // basic-dev-project sets its own debug port (7077 by default) and basic-dev-project-umbrella-deps sets 8077
    final static int HOT_TEST_DEBUG_PORT = DEBUG_PORT - 700;

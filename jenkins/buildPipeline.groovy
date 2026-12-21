@@ -46,9 +46,10 @@ def mvn(String args) {
     }
 }
 
-// Number of IT groups per platform. A group is a Maven profile (it-<platform>-<n>) in
+// Number of numbered IT groups per platform. A group is a Maven profile (it-<platform>-<n>) in
 // liberty-maven-plugin/pom.xml that lists the ITs it runs, so this must match the profiles there.
-// A group's ports are derived from its number, so groups running side by side never share one.
+// The Java 17+ ITs are one more group (it-<platform>-java17), added when the JDK is 17 or newer.
+// A group's ports are derived from its position, so groups running side by side never share one.
 def itGroupCount(String platform) {
     return platform == 'windows' ? 4 : 6
 }
@@ -147,9 +148,18 @@ def run(Map config) {
 
                 // Group n uses http 9080+100n, https 9443+100n and debug 7777+10n. The debug step is
                 // 10 because dev-it derives further debug ports from its own (-700, +300 and +1).
+                def profiles = []
                 for (n in 0..<itGroupCount(config.platform)) {
+                    profiles << "it-${config.platform}-${n + 1}".toString()
+                }
+                // The ITs that need Java 17 or newer have a group of their own, with the next port block.
+                // On older JDKs the it-before-java17 profile excludes them, so there is nothing to run.
+                if (config.javaVersion.toString().toInteger() >= 17) {
+                    profiles << "it-${config.platform}-java17".toString()
+                }
+                for (n in 0..<profiles.size()) {
                     itGroups << [
-                        profile: "it-${config.platform}-${n + 1}".toString(),
+                        profile: profiles[n],
                         http   : 9080 + 100 * n,
                         https  : 9443 + 100 * n,
                         debug  : 7777 + 10 * n

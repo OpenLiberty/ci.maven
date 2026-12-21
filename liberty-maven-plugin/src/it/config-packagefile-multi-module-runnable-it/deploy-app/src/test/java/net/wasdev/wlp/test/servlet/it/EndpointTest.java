@@ -1,6 +1,7 @@
 package net.wasdev.wlp.test.servlet.it;
 
 import static org.junit.Assert.*;
+import static java.util.Optional.ofNullable;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.apache.http.HttpStatus;
@@ -15,7 +16,7 @@ public class EndpointTest {
 
     @BeforeClass
     public static void init() {
-        URL = "http://localhost:" + System.getenv().getOrDefault("default_http_port", "9080") + "/deploy-app/servlet";
+        URL = "http://localhost:" + ofNullable(System.getenv("default_http_port")).orElse("9080") + "/deploy-app/servlet";
     }
 
     @Test

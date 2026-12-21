@@ -16,6 +16,7 @@
 package application;
 
 import static org.junit.Assert.*;
+import static java.util.Optional.ofNullable;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -29,7 +30,7 @@ public class SpringBoot30RestEndpointIT {
     @Test
     public void testSpringRestBootEndpoint() throws Exception {
 
-        URL requestUrl = new URL("http://localhost:" + System.getenv().getOrDefault("default_http_port", "9080") + "/spring/");
+        URL requestUrl = new URL("http://localhost:" + ofNullable(System.getenv("default_http_port")).orElse("9080") + "/spring/");
         HttpURLConnection conn = (HttpURLConnection) requestUrl.openConnection();
 
         if (conn != null) {

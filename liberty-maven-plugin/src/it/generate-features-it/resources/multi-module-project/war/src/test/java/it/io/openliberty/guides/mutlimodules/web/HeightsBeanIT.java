@@ -13,6 +13,7 @@ package it.io.openliberty.guides.multimodules.web;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static java.util.Optional.ofNullable;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -24,7 +25,7 @@ import org.junit.jupiter.api.Test;
 public class HeightsBeanIT {
     String port = System.getProperty("default.http.port");
     String war = "converter";
-    String urlBase = "http://localhost:" + System.getenv().getOrDefault("default_http_port", "9080") + "/" + war + "/";
+    String urlBase = "http://localhost:" + ofNullable(System.getenv("default_http_port")).orElse("9080") + "/" + war + "/";
 
     @Test
     public void testIndexPage() throws Exception {

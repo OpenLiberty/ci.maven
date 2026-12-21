@@ -5,6 +5,7 @@ import java.net.URL;
 
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
+import static java.util.Optional.ofNullable;
 import org.junit.Test;
 
 import net.wasdev.wlp.maven.test.support.HttpUtils;
@@ -17,7 +18,7 @@ import net.wasdev.wlp.maven.test.support.HttpUtils;
 
 public class PluginWARTest {
 
-    private String baseURL = "http://localhost:" + System.getenv().getOrDefault("default_http_port", "9080") + "/";
+    private String baseURL = "http://localhost:" + ofNullable(System.getenv("default_http_port")).orElse("9080") + "/";
 
     @Test
     public void testWAR() throws Exception {

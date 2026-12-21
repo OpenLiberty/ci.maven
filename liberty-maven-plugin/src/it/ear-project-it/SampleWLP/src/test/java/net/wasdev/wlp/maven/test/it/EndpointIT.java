@@ -16,6 +16,7 @@
 package net.wasdev.wlp.maven.test.it;
 
 import static org.junit.Assert.*;
+import static java.util.Optional.ofNullable;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.apache.http.HttpStatus;
@@ -30,7 +31,7 @@ public class EndpointIT {
     
     @BeforeClass
     public static void init() {
-        URL = "http://localhost:" + System.getenv().getOrDefault("default_http_port", "9080") + "/SampleWAR/";
+        URL = "http://localhost:" + ofNullable(System.getenv("default_http_port")).orElse("9080") + "/SampleWAR/";
     }
     
     @Test

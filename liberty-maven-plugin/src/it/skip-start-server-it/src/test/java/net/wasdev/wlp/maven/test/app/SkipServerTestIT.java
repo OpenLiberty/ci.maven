@@ -1,6 +1,7 @@
 package net.wasdev.wlp.maven.test.app;
 
 import static org.junit.Assert.*;
+import static java.util.Optional.ofNullable;
 
 import java.net.Socket;
 import org.junit.Test;
@@ -14,7 +15,7 @@ import org.junit.Test;
 public class SkipServerTestIT {
 
     private String host = "localhost";
-    private Integer port = Integer.valueOf(System.getenv().getOrDefault("default_http_port", "9080"));
+    private Integer port = Integer.valueOf(ofNullable(System.getenv("default_http_port")).orElse("9080"));
 
     @Test
     public void testWAR() throws Exception {

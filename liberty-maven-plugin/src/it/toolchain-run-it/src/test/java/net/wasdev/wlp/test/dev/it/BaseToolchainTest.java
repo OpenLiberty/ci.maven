@@ -16,6 +16,7 @@
 package net.wasdev.wlp.test.dev.it;
 
 import static org.junit.Assert.assertTrue;
+import static java.util.Optional.ofNullable;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -261,9 +262,9 @@ public class BaseToolchainTest {
 
     // Port block for this run (defaults when run on its own); see jenkins/PARALLEL_IT_PLAN.md
     protected static String withPorts(String processCommand) {
-        String http = System.getenv().getOrDefault("default_http_port", "9080");
-        String https = System.getenv().getOrDefault("default_https_port", "9443");
-        String debug = System.getenv().getOrDefault("default_debug_port", "7777");
+        String http = ofNullable(System.getenv("default_http_port")).orElse("9080");
+        String https = ofNullable(System.getenv("default_https_port")).orElse("9443");
+        String debug = ofNullable(System.getenv("default_debug_port")).orElse("7777");
         return processCommand.replaceFirst("^mvn ", "mvn -DtestServerHttpPort=" + http + " -DtestServerHttpsPort=" + https
                 + " -Dliberty.var.default.http.port=" + http + " -Dliberty.var.default.https.port=" + https
                 + " -DdebugPort=" + debug + " -DtoolchainDebugPort=" + (Integer.parseInt(debug) - 700) + " ");
