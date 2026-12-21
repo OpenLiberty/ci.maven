@@ -30,7 +30,7 @@ public class EndpointIT {
 
     @BeforeClass
     public static void init() {
-        URL = "http://localhost:9080/ejb-war";
+        URL = "http://localhost:" + System.getenv().getOrDefault("default_http_port", "9080") + "/ejb-war";
     }
 
     @Test

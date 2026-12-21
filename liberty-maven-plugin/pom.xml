@@ -23,6 +23,9 @@
         <!-- Ports for the integration tests; override per group (jenkins/PARALLEL_IT_PLAN.md) -->
         <it.http.port>9080</it.http.port>
         <it.https.port>9443</it.https.port>
+        <it.debug.port>7777</it.debug.port>
+        <!-- Comma-separated dev-it test classes to run (a shard); empty runs all of them. -->
+        <dev.it.classes></dev.it.classes>
     </properties>
 
     <repositories>
@@ -200,6 +203,12 @@
                                 <runtimeArtifactId>${runtimeArtifactId}</runtimeArtifactId>
                                 <runtimeKernelId>${runtimeKernelId}</runtimeKernelId>
                                 <runtimeVersion>${runtimeVersion}</runtimeVersion>
+                                <dev.it.classes>${dev.it.classes}</dev.it.classes>
+                                <!-- ITs that feed a port into bootstrap.properties or liberty.var.* from a POM property: those beat the environment -->
+                                <http.port>${it.http.port}</http.port>
+                                <https.port>${it.https.port}</https.port>
+                                <testServerHttpPort>${it.http.port}</testServerHttpPort>
+                                <testServerHttpsPort>${it.https.port}</testServerHttpsPort>
                             </properties>
                             <profiles>
                                 <profile>online-its</profile>
@@ -212,6 +221,7 @@
                             <environmentVariables>
                                 <default_http_port>${it.http.port}</default_http_port>
                                 <default_https_port>${it.https.port}</default_https_port>
+                                <default_debug_port>${it.debug.port}</default_debug_port>
                             </environmentVariables>
                             <postBuildHookScript>cleanTest</postBuildHookScript>
                         </configuration>

@@ -159,14 +159,14 @@ public class BaseMultiModuleTest extends BaseDevTest {
 
    protected void testEndpointsAndUpstreamRecompile() throws Exception {
       // check main endpoint
-      assertEndpointContent("http://localhost:9080/converter", "Height Converter");
+      assertEndpointContent("http://localhost:"+HTTP_PORT+"/converter", "Height Converter");
 
       // invoke upstream java code
-      assertEndpointContent("http://localhost:9080/converter/heights.jsp?heightCm=3048", "100");
+      assertEndpointContent("http://localhost:"+HTTP_PORT+"/converter/heights.jsp?heightCm=3048", "100");
 
       // test modify a Java file in an upstream module
       modifyJarClass();
-      assertEndpointContent("http://localhost:9080/converter/heights.jsp?heightCm=3048", "200");
+      assertEndpointContent("http://localhost:"+HTTP_PORT+"/converter/heights.jsp?heightCm=3048", "200");
    }
 
    @AfterClass

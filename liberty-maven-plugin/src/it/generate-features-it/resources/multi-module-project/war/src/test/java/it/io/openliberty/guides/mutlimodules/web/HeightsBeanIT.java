@@ -24,7 +24,7 @@ import org.junit.jupiter.api.Test;
 public class HeightsBeanIT {
     String port = System.getProperty("default.http.port");
     String war = "converter";
-    String urlBase = "http://localhost:" + "9080" + "/" + war + "/";
+    String urlBase = "http://localhost:" + System.getenv().getOrDefault("default_http_port", "9080") + "/" + war + "/";
 
     @Test
     public void testIndexPage() throws Exception {

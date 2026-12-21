@@ -29,6 +29,7 @@ import org.junit.Test;
  *
  */
 public class VerifyMainAppIT {
+    private static final String HTTP_PORT = System.getenv().getOrDefault("default_http_port", "9080");
     public static final String ARQUILLIAN_XML_LOCATION = "target/test-classes/arquillian.xml";
 
     @Test
@@ -44,8 +45,8 @@ public class VerifyMainAppIT {
         // Arquillian test application by looking at the build.log console
         // output.
 
-        String mainAppOutput = "[AUDIT   ] CWWKT0016I: Web application available (default_host): http://localhost:9080/test-configure-arquillian/";
-        String testAppOutput = "[AUDIT   ] CWWKT0016I: Web application available (default_host): http://localhost:9080/test/";
+        String mainAppOutput = "[AUDIT   ] CWWKT0016I: Web application available (default_host): http://localhost:" + HTTP_PORT + "/test-configure-arquillian/";
+        String testAppOutput = "[AUDIT   ] CWWKT0016I: Web application available (default_host): http://localhost:" + HTTP_PORT + "/test/";
 
         boolean foundMainApp = false;
 

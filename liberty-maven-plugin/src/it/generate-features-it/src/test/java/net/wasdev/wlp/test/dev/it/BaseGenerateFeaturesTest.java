@@ -139,15 +139,25 @@ public class BaseGenerateFeaturesTest {
         processOutput = new String(Files.readAllBytes(path), charset);
     }
 
+    // Port block for this run (defaults when run on its own); see jenkins/PARALLEL_IT_PLAN.md
+    protected static String withPorts(String processCommand) {
+        String http = System.getenv().getOrDefault("default_http_port", "9080");
+        String https = System.getenv().getOrDefault("default_https_port", "9443");
+        String debug = System.getenv().getOrDefault("default_debug_port", "7777");
+        return processCommand.replaceFirst("^mvn ", "mvn -DtestServerHttpPort=" + http + " -DtestServerHttpsPort=" + https
+                + " -Dliberty.var.default.http.port=" + http + " -Dliberty.var.default.https.port=" + https
+                + " -DdebugPort=" + debug + " ");
+    }
+
     protected static ProcessBuilder buildProcess(String processCommand) {
         ProcessBuilder builder = new ProcessBuilder();
         builder.directory(tempProj);
 
         String os = System.getProperty("os.name");
         if (os != null && os.toLowerCase().startsWith("windows")) {
-            builder.command("CMD", "/C", processCommand);
+            builder.command("CMD", "/C", withPorts(processCommand));
         } else {
-            builder.command("bash", "-c", processCommand);
+            builder.command("bash", "-c", withPorts(processCommand));
         }
         return builder;
     }

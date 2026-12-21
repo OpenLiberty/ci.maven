@@ -68,8 +68,8 @@
         <package.file>${project.build.directory}/${app.name}.zip</package.file>
         <packaging.type>usr</packaging.type>
         
-        <liberty.var.default.http.port>9080</liberty.var.default.http.port>
-        <liberty.var.default.https.port>9443</liberty.var.default.https.port>
+        <liberty.var.default.http.port>${testServerHttpPort}</liberty.var.default.http.port>
+        <liberty.var.default.https.port>${testServerHttpsPort}</liberty.var.default.https.port>
         
         <!-- Test properties -->
         <arquillian.managed.artifact>arquillian-liberty-managed</arquillian.managed.artifact>
