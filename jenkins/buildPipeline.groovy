@@ -53,17 +53,19 @@ def itGroupCount(String platform) {
     return platform == 'windows' ? 4 : 6
 }
 
-// Windows always runs the ITs as groups. Linux does so only when the job sets IT_PARALLEL=true
-// (for a pod that has the CPU and memory for it); otherwise it runs the ITs in one serial run.
+// The ITs run as groups on both platforms. A job that sets IT_PARALLEL=false (a job or folder
+// environment variable) on Linux falls back to the one serial invoker run.
 def useItGroups(String platform) {
-    return platform == 'windows' || env.IT_PARALLEL == 'true'
+    return platform == 'windows' || env.IT_PARALLEL != 'false'
 }
 
-// How many groups run at the same time. IT_CONCURRENCY (a job or folder environment variable)
-// lowers it for small agents; the remaining groups then wait for a free slot.
-def itConcurrency(int groups) {
+// How many groups run at the same time. Linux defaults to 3 because the pod size is not known;
+// Windows runs all of its groups. IT_CONCURRENCY (a job or folder environment variable)
+// overrides either default; the remaining groups then wait for a free slot.
+def itConcurrency(int groups, String platform) {
     def requested = (env.IT_CONCURRENCY ?: '').trim()
-    return requested.isInteger() ? Math.max(1, Math.min(groups, requested.toInteger())) : groups
+    def limit = requested.isInteger() ? requested.toInteger() : (platform == 'linux' ? 3 : groups)
+    return Math.max(1, Math.min(groups, limit))
 }
 
 // Runs Maven through the wrapper with a shell suited to the agent OS.
@@ -101,8 +103,8 @@ def run(Map config) {
         time: config.platform == 'windows' ? 360 : 240,
         unit: 'MINUTES'
     ) {
-        // The integration tests run as groups (see jenkins/PARALLEL_IT_PLAN.md) on Windows, and on
-        // Linux when IT_PARALLEL=true; otherwise Linux runs them as one serial invoker run.
+        // The integration tests run as groups (see jenkins/PARALLEL_IT_PLAN.md) on both platforms;
+        // Linux runs them as one serial invoker run only when IT_PARALLEL=false.
         def parallelGroups = useItGroups(config.platform)
         def itGroups = []
 
