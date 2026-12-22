@@ -26,6 +26,7 @@
 	                    </goals>
 	                    <configuration>
 			                <outputDirectory>${user.home}/.m2/repository/test/user/test/features/testesa1/19.0.0.8</outputDirectory>
+			                <overwrite>true</overwrite>
 			                <resources>
 			                    <resource>
 			                        <directory>src/test/resources</directory>
