@@ -190,6 +190,9 @@
                     <!-- configure-arquillian -->
                     <arquillianProperties>
                         <verifyApps>${verify.apps}</verifyApps>
+                        <!-- The container waits 30 seconds by default for the server to start, which is
+                             too short when several IT groups start servers at the same time. -->
+                        <serverStartTimeout>120</serverStartTimeout>
                     </arquillianProperties>
                     <skipIfArquillianXmlExists>${skip.arquillian.xml}</skipIfArquillianXmlExists>
                     <!-- end configure-arquillian -->

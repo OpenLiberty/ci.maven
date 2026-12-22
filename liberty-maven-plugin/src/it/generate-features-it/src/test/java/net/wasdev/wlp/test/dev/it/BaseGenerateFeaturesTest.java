@@ -105,7 +105,7 @@ public class BaseGenerateFeaturesTest {
 
     /**
      * Runs process and waits for it to finish
-     * Times out after 20 seconds
+     * Times out after 120 seconds (parallel IT groups share the machine, so mvn can be slow)
      * 
      * @param processCommand - Maven arguments (tasks, options etc)
      * @param workingDirectory - change to the indicated directory before executing the command
@@ -127,12 +127,9 @@ public class BaseGenerateFeaturesTest {
 
         OutputStream stdin = process.getOutputStream();
         writer = new BufferedWriter(new OutputStreamWriter(stdin));
-        // wait for process to finish max 20 seconds
-        process.waitFor(20, TimeUnit.SECONDS);
-        if (process.isAlive()) {
-            process.waitFor(20, TimeUnit.SECONDS);
-        }
-        assertFalse("The process for command "+command+" did not finish in 40 seconds.", process.isAlive());
+        // wait for process to finish max 120 seconds
+        process.waitFor(120, TimeUnit.SECONDS);
+        assertFalse("The process for command "+command+" did not finish in 120 seconds.", process.isAlive());
 
         // save and print process output
         Path path = logFile.toPath();

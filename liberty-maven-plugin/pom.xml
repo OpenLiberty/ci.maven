@@ -29,7 +29,7 @@
         <!-- Pattern of the setup IT. The pipeline runs setup once per node and gives the parallel groups a pattern that
              matches nothing, so they do not install the same artifacts into ~/.m2 at the same time. -->
         <it.setup.include>setup*/pom.xml</it.setup.include>
-        <!-- Suffix for a parallel group, for example -windows-1 (gives target/it-windows-1). It avoids passing ${...}
+        <!-- Suffix for a parallel group, for example -w1 (gives target/it-w1; short, because Windows rejects paths past about 260 characters). It avoids passing ${...}
              through bat or sh, where it means different things. -->
         <it.group></it.group>
         <it.clone.dir>${project.build.directory}/it${it.group}</it.clone.dir>
@@ -444,7 +444,7 @@
         </profile>
 
         <!-- Parallel IT groups. A group is one profile: -Pit-windows-2 runs only its ITs, in its own clone and
-             reports directory (target/it-windows-2), and without the setup IT (run that once beforehand with
+             reports directory (target/it-w2), and without the setup IT (run that once beforehand with
              -Dinvoker.test=setup). The pom excludes of the runtime, platform and JDK profiles still apply, so a
              list may name an IT that is excluded for the current combination. Ports are passed on the command
              line (-Dit.http.port, -Dit.https.port, -Dit.debug.port); see jenkins/buildPipeline.groovy.
@@ -454,7 +454,7 @@
         <profile>
             <id>it-windows-1</id>
             <properties>
-                <it.group>-windows-1</it.group>
+                <it.group>-w1</it.group>
                 <it.setup.include>none/pom.xml</it.setup.include>
             </properties>
             <build>
@@ -493,7 +493,7 @@
         <profile>
             <id>it-windows-2</id>
             <properties>
-                <it.group>-windows-2</it.group>
+                <it.group>-w2</it.group>
                 <it.setup.include>none/pom.xml</it.setup.include>
             </properties>
             <build>
@@ -530,7 +530,7 @@
         <profile>
             <id>it-windows-3</id>
             <properties>
-                <it.group>-windows-3</it.group>
+                <it.group>-w3</it.group>
                 <it.setup.include>none/pom.xml</it.setup.include>
             </properties>
             <build>
@@ -566,7 +566,7 @@
         <profile>
             <id>it-windows-4</id>
             <properties>
-                <it.group>-windows-4</it.group>
+                <it.group>-w4</it.group>
                 <it.setup.include>none/pom.xml</it.setup.include>
             </properties>
             <build>
@@ -602,7 +602,7 @@
         <profile>
             <id>it-windows-java17</id>
             <properties>
-                <it.group>-windows-java17</it.group>
+                <it.group>-j</it.group>
                 <it.setup.include>none/pom.xml</it.setup.include>
             </properties>
             <build>

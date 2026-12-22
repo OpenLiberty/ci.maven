@@ -486,10 +486,16 @@ public class BaseDevTest {
       return verifyLogMessageExists(message, timeout, logFile);
    }
 
+   // Parallel IT groups share the machine, so dev mode and the server are slower than when the
+   // tests run one at a time. The waits stop as soon as the message shows up, so a larger limit
+   // costs nothing when the test passes.
+   private static final int TIMEOUT_FACTOR = 3;
+
    protected static boolean verifyLogMessageExists(String message, int timeout, File log)
          throws InterruptedException, FileNotFoundException, IOException {
       int waited = 0;
       int sleep = 10;
+      timeout *= TIMEOUT_FACTOR;
       while (waited <= timeout) {
          Thread.sleep(sleep);
          waited += sleep;
@@ -513,6 +519,7 @@ public class BaseDevTest {
          throws InterruptedException, FileNotFoundException, IOException {
       int waited = 0;
       int sleep = 10;
+      timeout *= TIMEOUT_FACTOR;
       while (waited <= timeout) {
          Thread.sleep(sleep);
          waited += sleep;
@@ -580,6 +587,7 @@ public class BaseDevTest {
    protected static boolean waitForCompilation(File file, long lastModified, long timeout) throws InterruptedException {
       int waited = 0;
       int sleep = 100;
+      timeout *= TIMEOUT_FACTOR;
       while (waited <= timeout) {
          Thread.sleep(sleep);
          waited += sleep;
