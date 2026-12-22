@@ -9,7 +9,7 @@
 		<configuration>
 			<property name="wlpHome">target/wlp</property>
 			<property name="serverName">LibertyProjectServer</property>
-            <property name="httpPort">${env.default_http_port:9080}</property>
+            <property name="httpPort">${arquillian.http.port:9080}</property>
             <property name="standardFileDeleteRetryInterval">500</property>
             <property name="serverStartTimeout">120</property>
 		</configuration>

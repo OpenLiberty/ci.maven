@@ -269,6 +269,11 @@
                 <version>3.1.2</version>
                 <configuration>
                     <runOrder>alphabetical</runOrder>
+                    <!-- arquillian.xml reads the port from here. The ${env.default_http_port} form does not work
+                         on Windows, where environment variable names are case-sensitive in that lookup. -->
+                    <systemPropertyVariables>
+                        <arquillian.http.port>${testServerHttpPort}</arquillian.http.port>
+                    </systemPropertyVariables>
                 </configuration>
                 <executions>
                     <execution>

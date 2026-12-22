@@ -54,10 +54,11 @@ def itGroupCount(String platform) {
     return platform == 'windows' ? 4 : 6
 }
 
-// The ITs run as groups on both platforms. A job that sets IT_PARALLEL=false (a job or folder
-// environment variable) on Linux falls back to the one serial invoker run.
+// Windows runs the ITs as parallel groups. Linux runs them as the one serial invoker run, as before,
+// because the groups made its ITs time out under load (dev-it, generate-features-it). A Linux job
+// that sets IT_PARALLEL=true (a job or folder environment variable) tries the groups.
 def useItGroups(String platform) {
-    return platform == 'windows' || env.IT_PARALLEL != 'false'
+    return platform == 'windows' || env.IT_PARALLEL == 'true'
 }
 
 // How many groups run at the same time. Linux defaults to 3 because the pod size is not known;
@@ -104,8 +105,8 @@ def run(Map config) {
         time: config.platform == 'windows' ? 360 : 240,
         unit: 'MINUTES'
     ) {
-        // The integration tests run as groups (see jenkins/PARALLEL_IT_PLAN.md) on both platforms;
-        // Linux runs them as one serial invoker run only when IT_PARALLEL=false.
+        // The integration tests run as groups (see jenkins/PARALLEL_IT_PLAN.md) on Windows;
+        // Linux runs them as one serial invoker run unless IT_PARALLEL=true.
         def parallelGroups = useItGroups(config.platform)
         def itGroups = []
 
