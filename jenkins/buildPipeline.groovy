@@ -511,8 +511,6 @@ def run(Map config) {
                             artifacts: '''
                             **/target/it*/**/build.log,
                             **/target/it*/**/logFile*.txt,
-                            **/target/it*/**/logs/messages.log,
-                            **/target/it*/**/logs/console.log,
                             **/failsafe-reports/**
                             '''.trim()
                         )
