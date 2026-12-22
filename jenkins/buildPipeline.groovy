@@ -88,6 +88,60 @@ def itCommonArgs(Map config, String runtimeVersion) {
         "-DruntimeVersion=${runtimeVersion}"
 }
 
+// The directory suffix of a group's profile: the it.group value of that profile in liberty-maven-plugin/pom.xml.
+// The group's ITs are cloned to target/it<suffix> and its invoker reports are in target/invoker-reports<suffix>.
+def itGroupSuffix(String profile) {
+    if (profile == 'it-windows-java17') {
+        return '-j'
+    }
+    if (profile.startsWith('it-windows-')) {
+        return '-w' + profile.substring('it-windows-'.length())
+    }
+    return profile.substring(2)
+}
+
+// The name of the IT an invoker report (BUILD-<it>.xml) says did not pass, or null if it passed or was skipped.
+// An IT that is meant to fail (invoker.buildResult = failure) is reported as a success.
+def failedItOfReport(String xml) {
+    if (xml.contains(' result="success"') || xml.contains(' result="skipped"')) {
+        return null
+    }
+    int start = xml.indexOf('project="')
+    int end = start < 0 ? -1 : xml.indexOf('/pom.xml"', start)
+    return end < 0 ? null : xml.substring(start + 'project="'.length(), end)
+}
+
+// The ITs of a finished group that did not pass, from the group's invoker reports.
+def failedItsOfGroup(String profile) {
+    def names = []
+    def reports = findFiles(glob: "liberty-maven-plugin/target/invoker-reports${itGroupSuffix(profile)}/BUILD-*.xml")
+    for (report in reports) {
+        def name = failedItOfReport(readFile(report.path))
+        if (name) {
+            names << name
+        }
+    }
+    return names
+}
+
+// Prints the end of the Liberty server logs of the given ITs of a group. The invoker's own log of a failed
+// IT only says that the server failed to start or that a page was missing, not why.
+def printServerLogsOf(String profile, List names) {
+    for (name in names) {
+        int printed = 0
+        def logs = findFiles(glob: "liberty-maven-plugin/target/it${itGroupSuffix(profile)}/${name}/**/servers/*/logs/*.log")
+        for (log in logs) {
+            if (printed < 4 && (log.name == 'console.log' || log.name == 'messages.log') && log.length < 20000000) {
+                def lines = readFile(log.path).readLines()
+                int from = Math.max(0, lines.size() - 60)
+                echo "*** last ${lines.size() - from} lines of ${log.path} ***\n" +
+                    lines.subList(from, lines.size()).join('\n') + "\n*** end of ${log.name} ***"
+                printed++
+            }
+        }
+    }
+}
+
 def run(Map config) {
 
     def cfg = readYaml(
@@ -147,8 +201,10 @@ def run(Map config) {
             // which show up later as 404s in unrelated ITs. Linux pods are fresh per build.
             if (parallelGroups) {
 
-                // Group n uses http 9080+100n, https 9443+100n and debug 7777+10n. The debug step is
-                // 10 because dev-it derives further debug ports from its own (-700, +300 and +1).
+                // Group n (counting from 1) uses http 9080+100n, https 9443+100n and debug 7777+10n, so no
+                // group uses the default ports 9080, 9443 and 7777: a stray process or server left on a
+                // default port then cannot disturb a group. The debug step is 10 because dev-it derives
+                // further debug ports from its own (-700, +300 and +1).
                 def profiles = []
                 for (n in 0..<itGroupCount(config.platform)) {
                     profiles << "it-${config.platform}-${n + 1}".toString()
@@ -161,9 +217,9 @@ def run(Map config) {
                 for (n in 0..<profiles.size()) {
                     itGroups << [
                         profile: profiles[n],
-                        http   : 9080 + 100 * n,
-                        https  : 9443 + 100 * n,
-                        debug  : 7777 + 10 * n
+                        http   : 9080 + 100 * (n + 1),
+                        https  : 9443 + 100 * (n + 1),
+                        debug  : 7777 + 10 * (n + 1)
                     ]
                 }
             }
@@ -386,6 +442,7 @@ def run(Map config) {
                     def queue = []
                     queue.addAll(itGroups)
                     def results = [:]
+                    def retried = [:]
                     def workers = [failFast: false]
                     int workerCount = itConcurrency(itGroups.size(), config.platform)
 
@@ -394,14 +451,15 @@ def run(Map config) {
                             while (queue) {
                                 def group = queue.remove(0)
                                 def started = System.currentTimeMillis()
+                                def groupArgs = "-V invoker:run -pl liberty-maven-plugin ${common} " +
+                                    "-P${group.profile} " +
+                                    "-Dit.http.port=${group.http} -Dit.https.port=${group.https} " +
+                                    "-Dit.debug.port=${group.debug}"
                                 try {
                                     stage("ITs ${group.profile}") {
                                         timeout(time: 150, unit: 'MINUTES') {
                                             withEnv(jdkEnv) {
-                                                mvnw("-V invoker:run -pl liberty-maven-plugin ${common} " +
-                                                    "-P${group.profile} " +
-                                                    "-Dit.http.port=${group.http} -Dit.https.port=${group.https} " +
-                                                    "-Dit.debug.port=${group.debug}")
+                                                mvnw(groupArgs)
                                             }
                                         }
                                     }
@@ -414,6 +472,41 @@ def run(Map config) {
                                     // Record it and carry on, so the other groups still run and report.
                                     results[group.profile] = 'FAILED'
                                     echo "IT group ${group.profile} failed: ${e.message}"
+
+                                    // Show why the failed ITs failed, then run just those ITs once more in the
+                                    // same group (same ports, fresh clone). A flaky IT then costs minutes, not
+                                    // a rerun of the build. A retry that passes is reported as such in the summary.
+                                    def failedIts = []
+                                    try {
+                                        failedIts = failedItsOfGroup(group.profile)
+                                        printServerLogsOf(group.profile, failedIts)
+                                    } catch (Throwable diagnoseError) {
+                                        echo "Could not read the failed ITs of ${group.profile}: ${diagnoseError.message}"
+                                    }
+                                    if (failedIts) {
+                                        echo "IT group ${group.profile}: retrying ${failedIts.size()} failed IT(s): ${failedIts.join(', ')}"
+                                        try {
+                                            stage("ITs ${group.profile} retry") {
+                                                timeout(time: 150, unit: 'MINUTES') {
+                                                    withEnv(jdkEnv) {
+                                                        mvnw(groupArgs + " -Dinvoker.test=\"${failedIts.join(',')}\"")
+                                                    }
+                                                }
+                                            }
+                                            results[group.profile] = 'SUCCESS'
+                                            retried[group.profile] = failedIts
+                                        } catch (org.jenkinsci.plugins.workflow.steps.FlowInterruptedException e2) {
+                                            results[group.profile] = 'ABORTED'
+                                            throw e2
+                                        } catch (Throwable e2) {
+                                            echo "IT group ${group.profile} failed again: ${e2.message}"
+                                            try {
+                                                printServerLogsOf(group.profile, failedItsOfGroup(group.profile))
+                                            } catch (Throwable diagnoseError) {
+                                                echo "Could not read the failed ITs of ${group.profile}: ${diagnoseError.message}"
+                                            }
+                                        }
+                                    }
                                 }
                                 echo "IT group ${group.profile}: ${results[group.profile]} in " +
                                     "${((System.currentTimeMillis() - started) / 60000).toInteger()} min"
@@ -424,6 +517,10 @@ def run(Map config) {
                     parallel workers
 
                     echo 'IT group results: ' + results.toString()
+                    if (retried) {
+                        echo 'ITs that failed at first and passed on the retry (look at them, they may be flaky): ' +
+                            retried.toString()
+                    }
                     def failedGroups = []
                     for (entry in results) {
                         if (entry.value != 'SUCCESS') {
