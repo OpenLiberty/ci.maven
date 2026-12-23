@@ -1,6 +1,7 @@
 package application;
 
 import static org.junit.Assert.*;
+import static java.util.Optional.ofNullable;
 import org.junit.Test;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -11,7 +12,7 @@ public class SpringBoot40RestEndpointIT {
     
     @Test
     public void testHealthEndpoint() throws Exception {
-        URL url = new URL("http://localhost:9080/health");
+        URL url = new URL("http://localhost:" + ofNullable(System.getenv("default_http_port")).orElse("9080") + "/health");
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
         conn.setRequestMethod("GET");
         

@@ -68,7 +68,7 @@ public class HttpUtils {
 
         log.info("Calling application with URL=" + url.toString());
         //check application is installed
-        HttpURLConnection con = HttpUtils.getHttpConnection(url, HttpURLConnection.HTTP_OK, 5);
+        HttpURLConnection con = HttpUtils.getHttpConnection(url, HttpURLConnection.HTTP_OK, 60);
         BufferedReader br = HttpUtils.getConnectionStream(con);
         boolean foundText = false;
         String line;

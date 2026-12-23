@@ -74,12 +74,12 @@ public class MultiModuleRarUpstreamTest extends BaseMultiModuleTest {
                 verifyLogMessageExists("Could not resolve dependencies", 2000));
 
         // 3. WAR endpoint is live
-        assertEndpointContent("http://localhost:9080/rar-war", "Hello RAR World.");
+        assertEndpointContent("http://localhost:"+HTTP_PORT+"/rar-war", "Hello RAR World.");
 
         // 4. Hot-reload: modify the WAR servlet and verify the app updates
         modifyWarServlet();
 
-        assertEndpointContent("http://localhost:9080/rar-war", "Hello RAR World Updated.");
+        assertEndpointContent("http://localhost:"+HTTP_PORT+"/rar-war", "Hello RAR World Updated.");
     }
 
     private static void modifyWarServlet() throws Exception {

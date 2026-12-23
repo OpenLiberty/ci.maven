@@ -42,7 +42,7 @@ public class RunTest extends BaseDevTest {
 
    @BeforeClass
    public static void setUpBeforeClass() throws Exception {
-      URL = "http://localhost:9080/dev-sample-proj-1.0-SNAPSHOT/servlet";
+      URL = "http://localhost:"+HTTP_PORT+"/dev-sample-proj-1.0-SNAPSHOT/servlet";
       setUpBeforeClass(null, false);
    }
 

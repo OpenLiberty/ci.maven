@@ -16,6 +16,7 @@
 package net.wasdev.wlp.maven.test.it;
 
 import static org.junit.Assert.*;
+import static java.util.Optional.ofNullable;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.apache.http.HttpStatus;
@@ -30,22 +31,30 @@ public class EndpointIT {
     
     @BeforeClass
     public static void init() {
-        URL = "http://localhost:9080/SampleWAR/";
+        URL = "http://localhost:" + ofNullable(System.getenv("default_http_port")).orElse("9080") + "/SampleWAR/";
     }
     
     @Test
     public void testServlet() throws Exception {
         try (CloseableHttpClient client = HttpClients.createDefault()) {
-            HttpGet method = new HttpGet(URL);
-            
-            try (CloseableHttpResponse response = client.execute(method)) {
-                int statusCode = response.getStatusLine().getStatusCode();
-                
-                assertEquals("HTTP GET failed", HttpStatus.SC_OK, statusCode);
-                
-                String responseBody = EntityUtils.toString(response.getEntity());
-                
-                assertTrue("Unexpected response body", responseBody.contains("Hello EJB World."));
+            // The server can report ready before the application has started, and parallel IT groups
+            // make that gap longer, so retry until the application answers (up to 60 seconds).
+            int attempts = 0;
+            while (true) {
+                HttpGet method = new HttpGet(URL);
+                try (CloseableHttpResponse response = client.execute(method)) {
+                    if (response.getStatusLine().getStatusCode() == HttpStatus.SC_OK || ++attempts >= 60) {
+                        assertEquals("HTTP GET failed", HttpStatus.SC_OK, response.getStatusLine().getStatusCode());
+                        String responseBody = EntityUtils.toString(response.getEntity());
+                        assertTrue("Unexpected response body", responseBody.contains("Hello EJB World."));
+                        return;
+                    }
+                } catch (java.io.IOException e) {
+                    if (++attempts >= 60) {
+                        throw e;
+                    }
+                }
+                Thread.sleep(1000);
             }
         }
     }

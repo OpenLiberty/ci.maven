@@ -3,6 +3,7 @@ package net.wasdev.wlp.test.it;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertEquals;
+import static java.util.Optional.ofNullable;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -232,15 +233,25 @@ public class BaseDevTest {
       }
    }
 
+   // Port block for this run (defaults when run on its own); see jenkins/INTEGRATION_TESTS.md
+   protected static String withPorts(String processCommand) {
+       String http = ofNullable(System.getenv("default_http_port")).orElse("9080");
+       String https = ofNullable(System.getenv("default_https_port")).orElse("9443");
+       String debug = ofNullable(System.getenv("default_debug_port")).orElse("7777");
+       return processCommand.replaceFirst("^mvn ", "mvn -DtestServerHttpPort=" + http + " -DtestServerHttpsPort=" + https
+               + " -Dliberty.var.default.http.port=" + http + " -Dliberty.var.default.https.port=" + https
+               + " -DdebugPort=" + debug + " ");
+   }
+
    protected static ProcessBuilder buildProcess(String processCommand) {
       ProcessBuilder builder = new ProcessBuilder();
       builder.directory(basicDevProj);
 
       String os = System.getProperty("os.name");
       if (os != null && os.toLowerCase().startsWith("windows")) {
-         builder.command("CMD", "/C", processCommand);
+         builder.command("CMD", "/C", withPorts(processCommand));
       } else {
-         builder.command("bash", "-c", processCommand);
+         builder.command("bash", "-c", withPorts(processCommand));
       }
       return builder;
    }

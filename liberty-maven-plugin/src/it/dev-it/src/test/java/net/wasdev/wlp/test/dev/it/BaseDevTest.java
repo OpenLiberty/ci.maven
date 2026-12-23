@@ -18,6 +18,7 @@ package net.wasdev.wlp.test.dev.it;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertEquals;
+import static java.util.Optional.ofNullable;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -69,6 +70,18 @@ public class BaseDevTest {
    static File pom;
    static BufferedWriter writer;
    static Process process;
+   // Ports for this test run. The defaults are used when a test is run on its own; the Jenkins groups
+   // pass a different block through environment variables (see jenkins/INTEGRATION_TESTS.md).
+   final static String HTTP_PORT = ofNullable(System.getenv("default_http_port")).orElse("9080");
+   final static String HTTPS_PORT = ofNullable(System.getenv("default_https_port")).orElse("9443");
+   // second server of MultipleConcurrentLibertyModulesPlTest (ear2); 9081/9444 by default
+   final static String HTTP_PORT2 = String.valueOf(Integer.parseInt(HTTP_PORT) + 1);
+   final static String HTTPS_PORT2 = String.valueOf(Integer.parseInt(HTTPS_PORT) + 1);
+   final static int DEBUG_PORT = Integer.parseInt(ofNullable(System.getenv("default_debug_port")).orElse("7777"));
+   final static int DEBUG_PORT2 = DEBUG_PORT + 1;
+   // basic-dev-project sets its own debug port (7077 by default) and basic-dev-project-umbrella-deps sets 8077
+   final static int HOT_TEST_DEBUG_PORT = DEBUG_PORT - 700;
+   final static int UMBRELLA_DEBUG_PORT = DEBUG_PORT + 300;
    final static String GENERATED_FEATURES_FILE_NAME = "generated-features.xml";
    final static String RUNNING_GENERATE_FEATURES = "Running liberty:generate-features";
    final static String REGENERATE_FEATURES = "No change to the generated feature list:";
@@ -408,11 +421,19 @@ public class BaseDevTest {
       ProcessBuilder builder = new ProcessBuilder();
       builder.directory(tempProj);
 
+      // Hand the port block to the project being run. Command line properties win over the defaults in the
+      // project templates, and a test that adds its own -D after "mvn" still wins over these.
+      String portArgs = "mvn -DtestServerHttpPort=" + HTTP_PORT + " -DtestServerHttpsPort=" + HTTPS_PORT
+            + " -Dliberty.var.default.http.port=" + HTTP_PORT + " -Dliberty.var.default.https.port=" + HTTPS_PORT
+            + " -DdebugPort=" + DEBUG_PORT + " -DhotTestDebugPort=" + HOT_TEST_DEBUG_PORT
+            + " -DumbrellaDebugPort=" + UMBRELLA_DEBUG_PORT + " ";
+      String command = processCommand.replaceFirst("^mvn ", portArgs);
+
       String os = System.getProperty("os.name");
       if (os != null && os.toLowerCase().startsWith("windows")) {
-         builder.command("CMD", "/C", processCommand);
+         builder.command("CMD", "/C", command);
       } else {
-         builder.command("bash", "-c", processCommand);
+         builder.command("bash", "-c", command);
       }
       return builder;
    }
@@ -465,15 +486,25 @@ public class BaseDevTest {
       return verifyLogMessageExists(message, timeout, logFile);
    }
 
+   // Parallel IT groups share the machine, so dev mode and the server are slower than when the
+   // tests run one at a time. The waits stop as soon as the message shows up, so a larger limit
+   // costs nothing when the test passes.
+   private static final int TIMEOUT_FACTOR = 3;
+
    protected static boolean verifyLogMessageExists(String message, int timeout, File log)
          throws InterruptedException, FileNotFoundException, IOException {
       int waited = 0;
       int sleep = 10;
+      timeout *= TIMEOUT_FACTOR;
       while (waited <= timeout) {
          Thread.sleep(sleep);
          waited += sleep;
-         if (readFile(message, log)) {
-            return true;
+         try {
+            if (readFile(message, log)) {
+               return true;
+            }
+         } catch (FileNotFoundException e) {
+            // the file can be briefly absent while dev mode replaces it; keep polling
          }
       }
       return false;
@@ -488,6 +519,7 @@ public class BaseDevTest {
          throws InterruptedException, FileNotFoundException, IOException {
       int waited = 0;
       int sleep = 10;
+      timeout *= TIMEOUT_FACTOR;
       while (waited <= timeout) {
          Thread.sleep(sleep);
          waited += sleep;
@@ -555,6 +587,7 @@ public class BaseDevTest {
    protected static boolean waitForCompilation(File file, long lastModified, long timeout) throws InterruptedException {
       int waited = 0;
       int sleep = 100;
+      timeout *= TIMEOUT_FACTOR;
       while (waited <= timeout) {
          Thread.sleep(sleep);
          waited += sleep;

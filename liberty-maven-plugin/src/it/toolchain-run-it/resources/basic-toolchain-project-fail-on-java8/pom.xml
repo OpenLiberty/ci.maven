@@ -16,6 +16,7 @@
     <liberty.jvm.minheap>-Xms512m</liberty.jvm.minheap>
     <app.name>LibertyProject</app.name>
     <!-- tag::ports[] -->
+    <toolchainDebugPort>7077</toolchainDebugPort>
     <testServerHttpPort>9080</testServerHttpPort>
     <testServerHttpsPort>9443</testServerHttpsPort>
     <!-- end::ports[] -->
@@ -95,7 +96,7 @@
          </jvmOptions>
           <!-- ADDITIONAL_CONFIGURATION -->
             <debug>true</debug>
-            <debugPort>7077</debugPort>
+            <debugPort>${toolchainDebugPort}</debugPort>
         </configuration>
       </plugin>
       <!-- Plugin to run functional tests -->

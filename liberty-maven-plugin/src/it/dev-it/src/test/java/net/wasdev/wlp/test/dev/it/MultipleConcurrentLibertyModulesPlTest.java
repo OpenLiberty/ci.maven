@@ -51,7 +51,7 @@ public class MultipleConcurrentLibertyModulesPlTest extends BaseMultiModuleTest 
    @Test
    public void multipleLibertyModulesPlTest() throws Exception {
       // Start first project
-      String mavenPluginCommand = "mvn io.openliberty.tools:liberty-maven-plugin:"+System.getProperty("mavenPluginVersion")+":dev -pl ear1 -am -DdebugPort=7777";
+      String mavenPluginCommand = "mvn io.openliberty.tools:liberty-maven-plugin:"+System.getProperty("mavenPluginVersion")+":dev -pl ear1 -am";
 
       StringBuilder command = new StringBuilder(mavenPluginCommand);
       ProcessBuilder builder = buildProcess(command.toString());
@@ -71,7 +71,7 @@ public class MultipleConcurrentLibertyModulesPlTest extends BaseMultiModuleTest 
       logFile2 = new File(basicDevProj, "logFile2.txt");
       assertTrue(logFile2.createNewFile());
 
-      String mavenPluginCommand2 = "mvn io.openliberty.tools:liberty-maven-plugin:"+System.getProperty("mavenPluginVersion")+":dev -pl ear2 -am -DdebugPort=7778";
+      String mavenPluginCommand2 = "mvn io.openliberty.tools:liberty-maven-plugin:"+System.getProperty("mavenPluginVersion")+":dev -pl ear2 -am -DdebugPort="+DEBUG_PORT2+" -Dliberty.var.default.http.port="+HTTP_PORT2+" -Dliberty.var.default.https.port="+HTTPS_PORT2;
 
       StringBuilder command2 = new StringBuilder(mavenPluginCommand2);
       ProcessBuilder builder2 = buildProcess(command2.toString());
@@ -96,12 +96,12 @@ public class MultipleConcurrentLibertyModulesPlTest extends BaseMultiModuleTest 
       Thread.sleep(5000);
 
       // check endpoints on both projects
-      assertEndpointContent("http://localhost:9080/converter", "Height Converter", logFile);
-      assertEndpointContent("http://localhost:9081/converter", "Height Converter", logFile2);
+      assertEndpointContent("http://localhost:"+HTTP_PORT+"/converter", "Height Converter", logFile);
+      assertEndpointContent("http://localhost:"+HTTP_PORT2+"/converter", "Height Converter", logFile2);
 
       // invoke upstream java code
-      assertEndpointContent("http://localhost:9080/converter/heights.jsp?heightCm=3048", "100", logFile);
-      assertEndpointContent("http://localhost:9081/converter/heights.jsp?heightCm=3048", "100", logFile2);
+      assertEndpointContent("http://localhost:"+HTTP_PORT+"/converter/heights.jsp?heightCm=3048", "100", logFile);
+      assertEndpointContent("http://localhost:"+HTTP_PORT2+"/converter/heights.jsp?heightCm=3048", "100", logFile2);
 
       // Test the modification of a Java file in an upstream module
       // the modify method only tracks one log file, we need to track the other here
@@ -113,8 +113,8 @@ public class MultipleConcurrentLibertyModulesPlTest extends BaseMultiModuleTest 
 
       Thread.sleep(5000);
 
-      assertEndpointContent("http://localhost:9080/converter/heights.jsp?heightCm=3048", "200", logFile);
-      assertEndpointContent("http://localhost:9081/converter/heights.jsp?heightCm=3048", "200", logFile2);
+      assertEndpointContent("http://localhost:"+HTTP_PORT+"/converter/heights.jsp?heightCm=3048", "200", logFile);
+      assertEndpointContent("http://localhost:"+HTTP_PORT2+"/converter/heights.jsp?heightCm=3048", "200", logFile2);
    }
 
    @AfterClass

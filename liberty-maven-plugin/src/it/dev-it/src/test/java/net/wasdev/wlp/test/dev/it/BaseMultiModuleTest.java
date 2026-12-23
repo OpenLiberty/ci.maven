@@ -97,16 +97,16 @@ public class BaseMultiModuleTest extends BaseDevTest {
    public void verifyStartupHotTests(String... moduleArtifactIds) throws Exception {
       assertTrue(getLogTail(), verifyLogMessageExists(
             "Tests will run automatically when changes are detected. You can also press the Enter key to run tests on demand.",
-            30000));
+            120000));
             verifyTestsRan(moduleArtifactIds);
    }
 
    public void verifyTestsRan(String... moduleArtifactIds) throws Exception {
       for (String moduleArtifactId : moduleArtifactIds) {
          if (!moduleArtifactId.endsWith("ear")) {
-            assertTrue(getLogTail(), verifyLogMessageExists("Unit tests for " + moduleArtifactId + " finished.",40000));
+            assertTrue(getLogTail(), verifyLogMessageExists("Unit tests for " + moduleArtifactId + " finished.",120000));
          }
-         assertTrue(getLogTail(), verifyLogMessageExists("Integration tests for " + moduleArtifactId + " finished.", 40000));
+         assertTrue(getLogTail(), verifyLogMessageExists("Integration tests for " + moduleArtifactId + " finished.", 120000));
       }
       assertFalse("Found CWWKM2179W message indicating incorrect app deployment. " + getLogTail(), verifyLogMessageExists("CWWKM2179W", 2000));
    }
@@ -159,14 +159,14 @@ public class BaseMultiModuleTest extends BaseDevTest {
 
    protected void testEndpointsAndUpstreamRecompile() throws Exception {
       // check main endpoint
-      assertEndpointContent("http://localhost:9080/converter", "Height Converter");
+      assertEndpointContent("http://localhost:"+HTTP_PORT+"/converter", "Height Converter");
 
       // invoke upstream java code
-      assertEndpointContent("http://localhost:9080/converter/heights.jsp?heightCm=3048", "100");
+      assertEndpointContent("http://localhost:"+HTTP_PORT+"/converter/heights.jsp?heightCm=3048", "100");
 
       // test modify a Java file in an upstream module
       modifyJarClass();
-      assertEndpointContent("http://localhost:9080/converter/heights.jsp?heightCm=3048", "200");
+      assertEndpointContent("http://localhost:"+HTTP_PORT+"/converter/heights.jsp?heightCm=3048", "200");
    }
 
    @AfterClass

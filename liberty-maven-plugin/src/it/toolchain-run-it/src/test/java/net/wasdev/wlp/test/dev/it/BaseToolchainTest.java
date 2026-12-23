@@ -16,6 +16,7 @@
 package net.wasdev.wlp.test.dev.it;
 
 import static org.junit.Assert.assertTrue;
+import static java.util.Optional.ofNullable;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -53,6 +54,8 @@ public class BaseToolchainTest {
     static File pom;
     static BufferedWriter writer;
     static Process process;
+    // Generous wait: server create/run can be slow on throttled CI agents; returns as soon as the message appears
+    static final int LOG_WAIT_MS = 120000;
     static final String TOOLCHAIN_INITIALIZED_XML     = "CWWKM4100I: Using toolchain JDK from toolchains.xml";
     static final String TOOLCHAIN_INITIALIZED_CONTEXT = "CWWKM4100I: Using toolchain JDK from build context (auto-discovery)";
     // Backwards-compat alias used by tests that accept either resolution path
@@ -257,15 +260,25 @@ public class BaseToolchainTest {
         return false;
     }
 
+    // Port block for this run (defaults when run on its own); see jenkins/INTEGRATION_TESTS.md
+    protected static String withPorts(String processCommand) {
+        String http = ofNullable(System.getenv("default_http_port")).orElse("9080");
+        String https = ofNullable(System.getenv("default_https_port")).orElse("9443");
+        String debug = ofNullable(System.getenv("default_debug_port")).orElse("7777");
+        return processCommand.replaceFirst("^mvn ", "mvn -DtestServerHttpPort=" + http + " -DtestServerHttpsPort=" + https
+                + " -Dliberty.var.default.http.port=" + http + " -Dliberty.var.default.https.port=" + https
+                + " -DdebugPort=" + debug + " -DtoolchainDebugPort=" + (Integer.parseInt(debug) - 700) + " ");
+    }
+
     protected static ProcessBuilder buildProcess(String processCommand) {
         ProcessBuilder builder = new ProcessBuilder();
         builder.directory(tempProj);
 
         String os = System.getProperty("os.name");
         if (os != null && os.toLowerCase().startsWith("windows")) {
-            builder.command("CMD", "/C", processCommand);
+            builder.command("CMD", "/C", withPorts(processCommand));
         } else {
-            builder.command("bash", "-c", processCommand);
+            builder.command("bash", "-c", withPorts(processCommand));
         }
         return builder;
     }

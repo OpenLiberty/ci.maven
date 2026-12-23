@@ -52,9 +52,9 @@ public class ToolchainRunServerWithServerEnvJdkTest extends BaseToolchainTest {
    @Test
    public void runServerTest() throws Exception {
       tagLog("##runServerTest start");
-      assertTrue(getLogTail(), verifyLogMessageExists(TOOLCHAIN_INITIALIZED, 10000));
-      assertTrue(getLogTail(), verifyLogMessageExists(String.format(JAVA_HOME_CONFIGURED, "create"), 10000));
-      assertTrue(getLogTail(), verifyLogMessageExists(String.format(JAVA_HOME_CONFIGURED, "run"), 10000));
+      assertTrue(getLogTail(), verifyLogMessageExists(TOOLCHAIN_INITIALIZED, LOG_WAIT_MS));
+      assertTrue(getLogTail(), verifyLogMessageExists(String.format(JAVA_HOME_CONFIGURED, "create"), LOG_WAIT_MS));
+      assertTrue(getLogTail(), verifyLogMessageExists(String.format(JAVA_HOME_CONFIGURED, "run"), LOG_WAIT_MS));
 
       tagLog("##runServerTest end");
    }
