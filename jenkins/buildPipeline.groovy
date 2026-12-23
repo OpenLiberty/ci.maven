@@ -106,9 +106,10 @@ def failedItOfReport(String xml) {
     if (xml.contains(' result="success"') || xml.contains(' result="skipped"')) {
         return null
     }
+    // The project is "<it>/pom.xml" on Linux and "<it>\pom.xml" on Windows.
     int start = xml.indexOf('project="')
-    int end = start < 0 ? -1 : xml.indexOf('/pom.xml"', start)
-    return end < 0 ? null : xml.substring(start + 'project="'.length(), end)
+    int end = start < 0 ? -1 : xml.indexOf('pom.xml"', start)
+    return end < 0 ? null : xml.substring(start + 'project="'.length(), end - 1)
 }
 
 // The ITs of a finished group that did not pass, from the group's invoker reports.
@@ -457,7 +458,7 @@ def run(Map config) {
                                     "-Dit.debug.port=${group.debug}"
                                 try {
                                     stage("ITs ${group.profile}") {
-                                        timeout(time: 150, unit: 'MINUTES') {
+                                        timeout(time: 180, unit: 'MINUTES') {
                                             withEnv(jdkEnv) {
                                                 mvnw(groupArgs)
                                             }
@@ -487,7 +488,7 @@ def run(Map config) {
                                         echo "IT group ${group.profile}: retrying ${failedIts.size()} failed IT(s): ${failedIts.join(', ')}"
                                         try {
                                             stage("ITs ${group.profile} retry") {
-                                                timeout(time: 150, unit: 'MINUTES') {
+                                                timeout(time: 90, unit: 'MINUTES') {
                                                     withEnv(jdkEnv) {
                                                         mvnw(groupArgs + " -Dinvoker.test=\"${failedIts.join(',')}\"")
                                                     }
