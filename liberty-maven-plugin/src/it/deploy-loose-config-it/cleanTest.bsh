@@ -1,0 +1,59 @@
+//Post-build hook of this IT, named like the shared hook (src/test/resources/cleanTest.bsh), which the invoker does not run on Windows.
+//On a loaded Windows agent "server start" sometimes returns RC 22 (the launcher gave up waiting) although the server
+//comes up a few seconds later. Nothing stops that server, so it keeps the port of the IT group and every later IT of
+//the group fails (CWWKO0221E bind failure, or 404 from the wrong server). When the build log shows RC 22, stop it.
+boolean windows = System.getProperty("os.name").toLowerCase().indexOf("win") >= 0;
+boolean rc22 = false;
+File buildLog = new File(basedir, "build.log");
+if (buildLog.exists()) {
+    BufferedReader logReader = new BufferedReader(new FileReader(buildLog));
+    String logLine;
+    while ((logLine = logReader.readLine()) != null) {
+        if (logLine.indexOf("RC= 22") >= 0) {
+            rc22 = true;
+        }
+    }
+    logReader.close();
+}
+if (rc22) {
+    File server = new File(basedir, "target/liberty/bin/" + (windows ? "server.bat" : "server"));
+    File messages = new File(basedir, "target/liberty/usr/servers/test/logs/messages.log");
+    System.out.println("server start returned RC 22: stopping server test, which may still come up (" + server + ")");
+    long deadline = System.currentTimeMillis() + 90000;
+    boolean stopped = false;
+    while (!stopped && server.exists() && System.currentTimeMillis() < deadline) {
+        java.util.List command = new java.util.ArrayList();
+        if (windows) {
+            command.add("cmd");
+            command.add("/c");
+        }
+        command.add(server.getAbsolutePath());
+        command.add("stop");
+        command.add("test");
+        ProcessBuilder stopBuilder = new ProcessBuilder(command);
+        stopBuilder.directory(basedir);
+        stopBuilder.redirectErrorStream(true);
+        Process stopProcess = stopBuilder.start();
+        BufferedReader stopReader = new BufferedReader(new InputStreamReader(stopProcess.getInputStream()));
+        String stopLine;
+        while ((stopLine = stopReader.readLine()) != null) {
+            System.out.println(stopLine);
+        }
+        stopReader.close();
+        stopped = stopProcess.waitFor() == 0;
+        if (!stopped) {
+            //The server was never launched, so there is nothing that could still come up.
+            if (!messages.exists()) {
+                break;
+            }
+            Thread.sleep(5000);
+        }
+    }
+    System.out.println(stopped ? "Stopped server test" : "Could not stop server test");
+}
+//Off Windows run the shared hook as well (log tails, clean). On Windows it is not run for any IT.
+File sharedHook = new File(basedir, "../../../src/test/resources/cleanTest.bsh");
+if (!windows && sharedHook.exists()) {
+    return source(sharedHook.getAbsolutePath());
+}
+return true;
