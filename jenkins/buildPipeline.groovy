@@ -443,7 +443,6 @@ def run(Map config) {
                     def queue = []
                     queue.addAll(itGroups)
                     def results = [:]
-                    def retried = [:]
                     def workers = [failFast: false]
                     int workerCount = itConcurrency(itGroups.size(), config.platform)
 
@@ -474,39 +473,12 @@ def run(Map config) {
                                     results[group.profile] = 'FAILED'
                                     echo "IT group ${group.profile} failed: ${e.message}"
 
-                                    // Show why the failed ITs failed, then run just those ITs once more in the
-                                    // same group (same ports, fresh clone). A flaky IT then costs minutes, not
-                                    // a rerun of the build. A retry that passes is reported as such in the summary.
-                                    def failedIts = []
+                                    // Print the end of the server logs of the failed ITs: the invoker log only says
+                                    // that a server failed to start or a page was missing, not why.
                                     try {
-                                        failedIts = failedItsOfGroup(group.profile)
-                                        printServerLogsOf(group.profile, failedIts)
+                                        printServerLogsOf(group.profile, failedItsOfGroup(group.profile))
                                     } catch (Throwable diagnoseError) {
                                         echo "Could not read the failed ITs of ${group.profile}: ${diagnoseError.message}"
-                                    }
-                                    if (failedIts) {
-                                        echo "IT group ${group.profile}: retrying ${failedIts.size()} failed IT(s): ${failedIts.join(', ')}"
-                                        try {
-                                            stage("ITs ${group.profile} retry") {
-                                                timeout(time: 90, unit: 'MINUTES') {
-                                                    withEnv(jdkEnv) {
-                                                        mvnw(groupArgs + " -Dinvoker.test=\"${failedIts.join(',')}\"")
-                                                    }
-                                                }
-                                            }
-                                            results[group.profile] = 'SUCCESS'
-                                            retried[group.profile] = failedIts
-                                        } catch (org.jenkinsci.plugins.workflow.steps.FlowInterruptedException e2) {
-                                            results[group.profile] = 'ABORTED'
-                                            throw e2
-                                        } catch (Throwable e2) {
-                                            echo "IT group ${group.profile} failed again: ${e2.message}"
-                                            try {
-                                                printServerLogsOf(group.profile, failedItsOfGroup(group.profile))
-                                            } catch (Throwable diagnoseError) {
-                                                echo "Could not read the failed ITs of ${group.profile}: ${diagnoseError.message}"
-                                            }
-                                        }
                                     }
                                 }
                                 echo "IT group ${group.profile}: ${results[group.profile]} in " +
@@ -518,10 +490,6 @@ def run(Map config) {
                     parallel workers
 
                     echo 'IT group results: ' + results.toString()
-                    if (retried) {
-                        echo 'ITs that failed at first and passed on the retry (look at them, they may be flaky): ' +
-                            retried.toString()
-                    }
                     def failedGroups = []
                     for (entry in results) {
                         if (entry.value != 'SUCCESS') {
