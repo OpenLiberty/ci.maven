@@ -41,12 +41,12 @@ public class MultiModuleRunTest extends BaseMultiModuleTest {
 
    @Test
    public void endpointTest() throws Exception {
-      assertEndpointContent("http://localhost:9080/converter", "Height Converter");
+      assertEndpointContent("http://localhost:"+HTTP_PORT+"/converter", "Height Converter");
    }
 
    @Test
    public void invokeJarCodeTest() throws Exception {
-      assertEndpointContent("http://localhost:9080/converter/heights.jsp?heightCm=3048", "100");
+      assertEndpointContent("http://localhost:"+HTTP_PORT+"/converter/heights.jsp?heightCm=3048", "100");
    }
 
    @AfterClass

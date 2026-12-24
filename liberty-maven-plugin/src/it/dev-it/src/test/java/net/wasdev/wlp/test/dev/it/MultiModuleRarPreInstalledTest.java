@@ -54,7 +54,7 @@ public class MultiModuleRarPreInstalledTest extends BaseMultiModuleTest {
         assertTrue("Liberty server did not start when rar-ra was pre-installed. " + getLogTail(),
                 verifyLogMessageExists("CWWKF0011I:", 120000));
 
-        assertEndpointContent("http://localhost:9080/rar-war", "Hello RAR World.");
+        assertEndpointContent("http://localhost:"+HTTP_PORT+"/rar-war", "Hello RAR World.");
     }
 
     @AfterClass

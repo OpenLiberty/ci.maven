@@ -20,6 +20,61 @@ if (basedir.getName().contains("verify-user-feature-it")) {
     System.out.println("Running post-build script: "+ postScript);
     source(postScript);
 }
+//When the IT failed, print the end of the Liberty server logs into the build log, before the clean below
+//removes them. The invoker streams a failed build.log to the console, so the logs are not lost when a later
+//IT reuses the directory or the build ends. The "-fail-" ITs fail on purpose and are skipped.
+if (!basedir.getName().contains("-fail-")) {
+    boolean failed = false;
+    File buildLog = new File(basedir, "build.log");
+    if (buildLog.exists()) {
+        BufferedReader logReader = new BufferedReader(new FileReader(buildLog));
+        String logLine;
+        while ((logLine = logReader.readLine()) != null) {
+            if (logLine.indexOf("BUILD FAILURE") >= 0) {
+                failed = true;
+            }
+        }
+        logReader.close();
+    }
+    if (failed) {
+        java.util.List serverLogs = new java.util.ArrayList();
+        java.util.LinkedList dirs = new java.util.LinkedList();
+        dirs.add(new File(basedir, "target"));
+        while (!dirs.isEmpty() && serverLogs.size() < 6) {
+            File dir = (File) dirs.removeFirst();
+            File[] children = dir.listFiles();
+            if (children == null) {
+                continue;
+            }
+            for (int i = 0; i < children.length; i++) {
+                if (children[i].isDirectory()) {
+                    dirs.add(children[i]);
+                } else if (dir.getName().equals("logs") && dir.getParentFile().getParentFile().getName().equals("servers")
+                        && (children[i].getName().equals("console.log") || children[i].getName().equals("messages.log"))) {
+                    serverLogs.add(children[i]);
+                }
+            }
+        }
+        for (int i = 0; i < serverLogs.size(); i++) {
+            File serverLog = (File) serverLogs.get(i);
+            java.util.LinkedList tail = new java.util.LinkedList();
+            BufferedReader tailReader = new BufferedReader(new FileReader(serverLog));
+            String tailLine;
+            while ((tailLine = tailReader.readLine()) != null) {
+                tail.add(tailLine);
+                if (tail.size() > 60) {
+                    tail.removeFirst();
+                }
+            }
+            tailReader.close();
+            System.out.println("*** last " + tail.size() + " lines of " + serverLog.getAbsolutePath() + " ***");
+            for (int j = 0; j < tail.size(); j++) {
+                System.out.println(tail.get(j));
+            }
+            System.out.println("*** end of " + serverLog.getName() + " ***");
+        }
+    }
+}
 //Runs clean in the test project directory
 Runtime.getRuntime().exec("../../../../mvnw clean", null, basedir);
 System.out.println("Cleaned target dir(s) for " + basedir);

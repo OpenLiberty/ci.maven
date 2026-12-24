@@ -19,6 +19,25 @@
         <maven>${maven.version}</maven>
     </prerequisites>
 
+    <properties>
+        <!-- Ports for the integration tests; override per group (jenkins/INTEGRATION_TESTS.md) -->
+        <it.http.port>9080</it.http.port>
+        <it.https.port>9443</it.https.port>
+        <it.debug.port>7777</it.debug.port>
+        <!-- Per-group output directories for the online ITs. Keep the clone directory exactly one level under
+             target/: test-parent/pom.xml and cleanTest.bsh use ../../../.. relative paths. -->
+        <!-- Pattern of the setup IT. The pipeline runs setup once per node and gives the parallel groups a pattern that
+             matches nothing, so they do not install the same artifacts into ~/.m2 at the same time. -->
+        <it.setup.include>setup*/pom.xml</it.setup.include>
+        <!-- Suffix for a parallel group, for example -w1 (gives target/it-w1; short, because Windows rejects paths past about 260 characters). It avoids passing ${...}
+             through bat or sh, where it means different things. -->
+        <it.group></it.group>
+        <it.clone.dir>${project.build.directory}/it${it.group}</it.clone.dir>
+        <it.reports.dir>${project.build.directory}/invoker-reports${it.group}</it.reports.dir>
+        <!-- Comma-separated dev-it test classes to run (a shard); empty runs all of them. -->
+        <dev.it.classes></dev.it.classes>
+    </properties>
+
     <repositories>
         <!-- Configure Sonatype OSS Maven snapshots repository when using snapshots -->
         <repository>
@@ -182,24 +201,42 @@
                         <artifactId>maven-invoker-plugin</artifactId>
                         <configuration>
                             <preBuildHookScript>setup</preBuildHookScript>
+                            <setupIncludes>
+                                <setupInclude>${it.setup.include}</setupInclude>
+                            </setupIncludes>
                             <debug>false</debug>
                             <goals>
                                 <goal>install</goal>
                             </goals>
                             <projectsDirectory>src/it</projectsDirectory>
-                            <cloneProjectsTo>${project.build.directory}/it</cloneProjectsTo>
+                            <cloneProjectsTo>${it.clone.dir}</cloneProjectsTo>
+                            <reportsDirectory>${it.reports.dir}</reportsDirectory>
                             <properties>
                                 <runtime>${runtime}</runtime>
                                 <runtimeGroupId>${runtimeGroupId}</runtimeGroupId>
                                 <runtimeArtifactId>${runtimeArtifactId}</runtimeArtifactId>
                                 <runtimeKernelId>${runtimeKernelId}</runtimeKernelId>
                                 <runtimeVersion>${runtimeVersion}</runtimeVersion>
+                                <dev.it.classes>${dev.it.classes}</dev.it.classes>
+                                <!-- ITs that feed a port into bootstrap.properties or liberty.var.* from a POM property: those beat the environment -->
+                                <http.port>${it.http.port}</http.port>
+                                <https.port>${it.https.port}</https.port>
+                                <testServerHttpPort>${it.http.port}</testServerHttpPort>
+                                <testServerHttpsPort>${it.https.port}</testServerHttpsPort>
                             </properties>
                             <profiles>
                                 <profile>online-its</profile>
                             </profiles>
                             <streamLogsOnFailures>true</streamLogsOnFailures>
                             <mavenOpts>-Dfile.encoding=UTF-8</mavenOpts>
+                            <!-- Per-group ports (jenkins/INTEGRATION_TESTS.md). Liberty reads default_http_port
+                                 and default_https_port itself as server variables ${default.http.port} and
+                                 ${default.https.port}; the IT test JVMs read the same environment variables. -->
+                            <environmentVariables>
+                                <default_http_port>${it.http.port}</default_http_port>
+                                <default_https_port>${it.https.port}</default_https_port>
+                                <default_debug_port>${it.debug.port}</default_debug_port>
+                            </environmentVariables>
                             <postBuildHookScript>cleanTest</postBuildHookScript>
                         </configuration>
                         <executions>
@@ -241,14 +278,7 @@
                             <configuration>
                                 <pomExcludes>
                                     <pomExclude>feature-generator-it/pom.xml</pomExclude>
-                                    <pomExclude>springboot-3-tests/pom.xml</pomExclude>
-                                    <pomExclude>springboot-4-tests/pom.xml</pomExclude>
-                                    <pomExclude>toolchain-java-warning-jvmoption-custom-file-it/pom.xml</pomExclude>
-                                    <pomExclude>toolchain-java-warning-jvmoption-file-it/pom.xml</pomExclude>
-                                    <pomExclude>toolchain-java-warning-jvmoption-property-it/pom.xml</pomExclude>
                                     <pomExclude>dev-container-it/pom.xml</pomExclude>
-                                    <pomExclude>compile-jsp-source-17-it/pom.xml</pomExclude>
-                                    <pomExclude>compile-jsp-source-17-jakarta-it/pom.xml</pomExclude>
                                 </pomExcludes>
                             </configuration>
                         </plugin>
@@ -288,14 +318,7 @@
                                     <pomExclude>server-param-configdir-not-override-it/pom.xml</pomExclude>
                                     <pomExclude>install-features-it/pom.xml</pomExclude>
                                     <pomExclude>feature-generator-it/pom.xml</pomExclude>
-                                    <pomExclude>springboot-3-tests/pom.xml</pomExclude>
-                                    <pomExclude>springboot-4-tests/pom.xml</pomExclude>
-                                    <pomExclude>toolchain-java-warning-jvmoption-custom-file-it/pom.xml</pomExclude>
-                                    <pomExclude>toolchain-java-warning-jvmoption-file-it/pom.xml</pomExclude>
-                                    <pomExclude>toolchain-java-warning-jvmoption-property-it/pom.xml</pomExclude>
                                     <pomExclude>dev-container-it/pom.xml</pomExclude>
-                                    <pomExclude>compile-jsp-source-17-it/pom.xml</pomExclude>
-                                    <pomExclude>compile-jsp-source-17-jakarta-it/pom.xml</pomExclude>
                                 </pomExcludes>
                             </configuration>
                         </plugin>
@@ -337,13 +360,6 @@
                                     <pomExclude>dev-container-it/pom.xml</pomExclude>
                                     <pomExclude>generate-features-it/pom.xml</pomExclude>
                                     <pomExclude>feature-generator-it/pom.xml</pomExclude>
-                                    <pomExclude>springboot-3-tests/pom.xml</pomExclude>
-                                    <pomExclude>springboot-4-tests/pom.xml</pomExclude>
-                                    <pomExclude>toolchain-java-warning-jvmoption-custom-file-it/pom.xml</pomExclude>
-                                    <pomExclude>toolchain-java-warning-jvmoption-file-it/pom.xml</pomExclude>
-                                    <pomExclude>toolchain-java-warning-jvmoption-property-it/pom.xml</pomExclude>
-                                    <pomExclude>compile-jsp-source-17-it/pom.xml</pomExclude>
-                                    <pomExclude>compile-jsp-source-17-jakarta-it/pom.xml</pomExclude>
                                 </pomExcludes>
                             </configuration>
                         </plugin>
@@ -390,18 +406,446 @@
                                     <pomExclude>install-features-it/pom.xml</pomExclude>
                                     <pomExclude>generate-features-it/pom.xml</pomExclude>
                                     <pomExclude>feature-generator-it/pom.xml</pomExclude>
-                                    <pomExclude>springboot-3-tests/pom.xml</pomExclude>
-                                    <pomExclude>springboot-4-tests/pom.xml</pomExclude>
-                                    <pomExclude>toolchain-java-warning-jvmoption-custom-file-it/pom.xml</pomExclude>
-                                    <pomExclude>toolchain-java-warning-jvmoption-file-it/pom.xml</pomExclude>
-                                    <pomExclude>toolchain-java-warning-jvmoption-property-it/pom.xml</pomExclude>
-                                    <pomExclude>compile-jsp-source-17-it/pom.xml</pomExclude>
-                                    <pomExclude>compile-jsp-source-17-jakarta-it/pom.xml</pomExclude>
                                 </pomExcludes>
                             </configuration>
                         </plugin>
                     </plugins>
                 </pluginManagement>
+            </build>
+        </profile>
+    
+        <!-- Needs Java 17 or newer to run, so these ITs are only excluded when Maven runs on an older JDK. -->
+        <profile>
+            <id>it-before-java17</id>
+            <activation>
+                <jdk>(,17)</jdk>
+            </activation>
+            <build>
+                <pluginManagement>
+                    <plugins>
+                        <plugin>
+                            <groupId>org.apache.maven.plugins</groupId>
+                            <artifactId>maven-invoker-plugin</artifactId>
+                            <configuration>
+                                <pomExcludes combine.children="append">
+                                    <pomExclude>compile-jsp-source-17-it/pom.xml</pomExclude>
+                                    <pomExclude>compile-jsp-source-17-jakarta-it/pom.xml</pomExclude>
+                                    <pomExclude>springboot-3-tests/pom.xml</pomExclude>
+                                    <pomExclude>springboot-4-tests/pom.xml</pomExclude>
+                                    <pomExclude>toolchain-java-warning-jvmoption-custom-file-it/pom.xml</pomExclude>
+                                    <pomExclude>toolchain-java-warning-jvmoption-file-it/pom.xml</pomExclude>
+                                    <pomExclude>toolchain-java-warning-jvmoption-property-it/pom.xml</pomExclude>
+                                </pomExcludes>
+                            </configuration>
+                        </plugin>
+                    </plugins>
+                </pluginManagement>
+            </build>
+        </profile>
+
+        <!-- Parallel IT groups. A group is one profile: -Pit-windows-2 runs only its ITs, in its own clone and
+             reports directory (target/it-w2), and without the setup IT (run that once beforehand with
+             -Dinvoker.test=setup). The pom excludes of the runtime, platform and JDK profiles still apply, so a
+             list may name an IT that is excluded for the current combination. Ports are passed on the command
+             line (-Dit.http.port, -Dit.https.port, -Dit.debug.port); see jenkins/pipeline/integrationTests.groovy.
+             Groups hold ITs that share ~/.m2 coordinates together: kernel-install-feature-test with
+             verify-user-feature-it, alt-outputdir-it with loose-config-it, and the two
+             basic-runtime-properties-* ITs. -->
+        <profile>
+            <id>it-windows-1</id>
+            <properties>
+                <it.group>-w1</it.group>
+                <it.setup.include>none/pom.xml</it.setup.include>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-invoker-plugin</artifactId>
+                        <configuration>
+                            <pomIncludes>
+                                <pomInclude>alt-outputdir-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-apps-notconfigured-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-configdropins-it/pom.xml</pomInclude>
+                                <pomInclude>assembly-artifact-no-version-it/pom.xml</pomInclude>
+                                <pomInclude>basic-runtime-properties-dependency-mgmt-it/pom.xml</pomInclude>
+                                <pomInclude>basic-runtime-properties-pom-override-it/pom.xml</pomInclude>
+                                <pomInclude>config-directory-it/pom.xml</pomInclude>
+                                <pomInclude>config-packagefile-multi-module-runnable-it/pom.xml</pomInclude>
+                                <pomInclude>deploy-loose-config-apps-with-toolchain-it/pom.xml</pomInclude>
+                                <pomInclude>ear-project-it/pom.xml</pomInclude>
+                                <pomInclude>install-features-it-with-parenthesis(1)/pom.xml</pomInclude>
+                                <pomInclude>kernel-install-versionless-feature-fail-bad-platform-it/pom.xml</pomInclude>
+                                <pomInclude>loose-config-it/pom.xml</pomInclude>
+                                <pomInclude>package-type-config-it/pom.xml</pomInclude>
+                                <pomInclude>server-config-props-it/pom.xml</pomInclude>
+                                <pomInclude>server-param-pom-override-it/pom.xml</pomInclude>
+                                <pomInclude>springboot-3-appsdirectory-apps-fail-include-it/pom.xml</pomInclude>
+                                <pomInclude>springboot-4-appsdirectory-apps-fail-runtimeurl-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-invalid-jdk-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-java-warning-server-env-merge-it/pom.xml</pomInclude>
+                            </pomIncludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>it-windows-2</id>
+            <properties>
+                <it.group>-w2</it.group>
+                <it.setup.include>none/pom.xml</it.setup.include>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-invoker-plugin</artifactId>
+                        <configuration>
+                            <pomIncludes>
+                                <pomInclude>appsdirectory-apps-configured-bootstraps-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-apps-configured-variables-include-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-apps-configured-variables-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-include-configured-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-set-appz-configured-it/pom.xml</pomInclude>
+                                <pomInclude>basic-runtime-properties-override-it/pom.xml</pomInclude>
+                                <pomInclude>config-packagefile-all-it/pom.xml</pomInclude>
+                                <pomInclude>config-packagefile-runnable-it/pom.xml</pomInclude>
+                                <pomInclude>include-from-bootstrap-it/pom.xml</pomInclude>
+                                <pomInclude>install-apps-project-it/pom.xml</pomInclude>
+                                <pomInclude>kernel-install-feature-test/pom.xml</pomInclude>
+                                <pomInclude>kernel-install-versionless-feature-fail-no-platform-it/pom.xml</pomInclude>
+                                <pomInclude>loose-war-ejb-it/pom.xml</pomInclude>
+                                <pomInclude>merge-server-env-ltpa-it/pom.xml</pomInclude>
+                                <pomInclude>merge-server-env-verbatim-it/pom.xml</pomInclude>
+                                <pomInclude>start-missing-server-dir-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-java-warning-server-env-custom-file-it/pom.xml</pomInclude>
+                                <pomInclude>verify-user-feature-it/pom.xml</pomInclude>
+                            </pomIncludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>it-windows-3</id>
+            <properties>
+                <it.group>-w3</it.group>
+                <it.setup.include>none/pom.xml</it.setup.include>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-invoker-plugin</artifactId>
+                        <configuration>
+                            <pomIncludes>
+                                <pomInclude>appsdirectory-apps-configured-bootstraps-default-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-apps-configured-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-apps-configured-variables-include-looseapp-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-apps-dependency-notconfigured-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-notset-configured-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-notset-notconfigured-it/pom.xml</pomInclude>
+                                <pomInclude>arquillian-tests/pom.xml</pomInclude>
+                                <pomInclude>assembly-artifact-it/pom.xml</pomInclude>
+                                <pomInclude>assembly-it/pom.xml</pomInclude>
+                                <pomInclude>assembly-with-code-it/pom.xml</pomInclude>
+                                <pomInclude>deploy-loose-config-it/pom.xml</pomInclude>
+                                <pomInclude>loose-war-ejb-type-it/pom.xml</pomInclude>
+                                <pomInclude>merge-server-env-it/pom.xml</pomInclude>
+                                <pomInclude>package-type-config-new-posix-it/pom.xml</pomInclude>
+                                <pomInclude>server-param-configdir-not-override-it/pom.xml</pomInclude>
+                                <pomInclude>springboot-3-appsdirectory-apps-fail-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-start-status-it/pom.xml</pomInclude>
+                            </pomIncludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>it-windows-4</id>
+            <properties>
+                <it.group>-w4</it.group>
+                <it.setup.include>none/pom.xml</it.setup.include>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-invoker-plugin</artifactId>
+                        <configuration>
+                            <pomIncludes>
+                                <pomInclude>appsdirectory-apps-configured-bootstraps-default-recursive-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-apps-notconfigured-dependency-configured-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-dropins-notconfigured-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-set-appz-notconfigured-it/pom.xml</pomInclude>
+                                <pomInclude>assembly-archive-update-it/pom.xml</pomInclude>
+                                <pomInclude>basic-it/pom.xml</pomInclude>
+                                <pomInclude>compile-jsp-it/pom.xml</pomInclude>
+                                <pomInclude>deploy-loose-config-apps-it/pom.xml</pomInclude>
+                                <pomInclude>deploy-loose-config-exploded-it/pom.xml</pomInclude>
+                                <pomInclude>dev-skip-install-feature-it/pom.xml</pomInclude>
+                                <pomInclude>merge-server-env-none-it/pom.xml</pomInclude>
+                                <pomInclude>preserve-usr-dir-it/pom.xml</pomInclude>
+                                <pomInclude>server-param-default-it/pom.xml</pomInclude>
+                                <pomInclude>skip-start-server-it/pom.xml</pomInclude>
+                                <pomInclude>springboot-4-appsdirectory-apps-fail-it/pom.xml</pomInclude>
+                                <pomInclude>springboot-tests/pom.xml</pomInclude>
+                                <pomInclude>toolchain-java-warning-env-property-it/pom.xml</pomInclude>
+                            </pomIncludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>it-windows-java17</id>
+            <properties>
+                <it.group>-j</it.group>
+                <it.setup.include>none/pom.xml</it.setup.include>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-invoker-plugin</artifactId>
+                        <configuration>
+                            <pomIncludes>
+                                <pomInclude>compile-jsp-source-17-it/pom.xml</pomInclude>
+                                <pomInclude>compile-jsp-source-17-jakarta-it/pom.xml</pomInclude>
+                                <pomInclude>springboot-3-tests/pom.xml</pomInclude>
+                                <pomInclude>springboot-4-tests/pom.xml</pomInclude>
+                                <pomInclude>toolchain-java-warning-jvmoption-custom-file-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-java-warning-jvmoption-file-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-java-warning-jvmoption-property-it/pom.xml</pomInclude>
+                            </pomIncludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>it-linux-1</id>
+            <properties>
+                <it.group>-linux-1</it.group>
+                <it.setup.include>none/pom.xml</it.setup.include>
+                <dev.it.classes>DevToolchainTest</dev.it.classes>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-invoker-plugin</artifactId>
+                        <configuration>
+                            <pomIncludes>
+                                <pomInclude>appsdirectory-apps-configured-bootstraps-default-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-apps-configured-variables-include-looseapp-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-configdropins-it/pom.xml</pomInclude>
+                                <pomInclude>dev-it/pom.xml</pomInclude>
+                                <pomInclude>install-features-it-with-parenthesis(1)/pom.xml</pomInclude>
+                                <pomInclude>merge-server-env-ltpa-it/pom.xml</pomInclude>
+                                <pomInclude>merge-server-env-verbatim-it/pom.xml</pomInclude>
+                                <pomInclude>server-param-pom-override-it/pom.xml</pomInclude>
+                                <pomInclude>springboot-3-appsdirectory-apps-fail-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-java-warning-env-property-it/pom.xml</pomInclude>
+                            </pomIncludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>it-linux-2</id>
+            <properties>
+                <it.group>-linux-2</it.group>
+                <it.setup.include>none/pom.xml</it.setup.include>
+                <dev.it.classes>DevAnnotationProcessorTest,DevCopyProvidedDependenciesVersionTest,DevCopyTestDependenciesTest,DevGenerateFeaturesDependenciesTest,DevTest,MultiModuleRunTest,MultiModuleSkipFlagsIntegrationTest,MultiModuleSkipFlagsUnitTest,MultiModuleTypeA3Test,MultiModuleTypeBTest,MultiModuleTypeI2Test,MultiModuleTypeITest,MultipleConcurrentLibertyModulesPlTest,MultipleLibertyModulesSkinnyModulesTest,MultipleLibertyModulesSkipConflictsTest,MultipleLibertyModulesTest,SpringBootRunLooseAppFalseTest</dev.it.classes>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-invoker-plugin</artifactId>
+                        <configuration>
+                            <pomIncludes>
+                                <pomInclude>appsdirectory-apps-configured-variables-include-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-notset-configured-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-notset-notconfigured-it/pom.xml</pomInclude>
+                                <pomInclude>assembly-archive-update-it/pom.xml</pomInclude>
+                                <pomInclude>basic-runtime-properties-dependency-mgmt-it/pom.xml</pomInclude>
+                                <pomInclude>basic-runtime-properties-override-it/pom.xml</pomInclude>
+                                <pomInclude>basic-runtime-properties-pom-override-it/pom.xml</pomInclude>
+                                <pomInclude>dev-it/pom.xml</pomInclude>
+                                <pomInclude>kernel-install-versionless-feature-fail-bad-platform-it/pom.xml</pomInclude>
+                                <pomInclude>loose-war-ejb-it/pom.xml</pomInclude>
+                                <pomInclude>merge-server-env-none-it/pom.xml</pomInclude>
+                                <pomInclude>package-type-config-new-posix-it/pom.xml</pomInclude>
+                                <pomInclude>springboot-4-appsdirectory-apps-fail-it/pom.xml</pomInclude>
+                                <pomInclude>springboot-4-appsdirectory-apps-fail-runtimeurl-it/pom.xml</pomInclude>
+                                <pomInclude>springboot-tests/pom.xml</pomInclude>
+                            </pomIncludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>it-linux-3</id>
+            <properties>
+                <it.group>-linux-3</it.group>
+                <it.setup.include>none/pom.xml</it.setup.include>
+                <dev.it.classes>DevCompilerArgsTest,DevCopyDependenciesLocationPropertyTest,DevCopyTestDependenciesVersionTest,DevRecompileDepsTest,MultiModuleEjbTest,MultiModuleM2InstalledTest,MultiModuleRarPreInstalledTest,MultiModuleRarUpstreamTest,MultiModuleRunEjbTest,MultiModuleRunInstallEarTest,MultiModuleRunM2InstalledTest,MultiModuleTypeETest,MultiModuleTypeGTest,MultiModuleTypeJTest,MultipleLibertyModulesPlTest,PollingDevTest,SpringBootRunTest</dev.it.classes>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-invoker-plugin</artifactId>
+                        <configuration>
+                            <pomIncludes>
+                                <pomInclude>appsdirectory-apps-dependency-notconfigured-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-apps-notconfigured-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-set-appz-notconfigured-it/pom.xml</pomInclude>
+                                <pomInclude>assembly-it/pom.xml</pomInclude>
+                                <pomInclude>config-packagefile-multi-module-runnable-it/pom.xml</pomInclude>
+                                <pomInclude>deploy-loose-config-exploded-it/pom.xml</pomInclude>
+                                <pomInclude>dev-it/pom.xml</pomInclude>
+                                <pomInclude>kernel-install-versionless-feature-fail-no-platform-it/pom.xml</pomInclude>
+                                <pomInclude>loose-war-ejb-type-it/pom.xml</pomInclude>
+                                <pomInclude>package-type-config-it/pom.xml</pomInclude>
+                                <pomInclude>server-config-props-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-invalid-jdk-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-java-warning-server-env-custom-file-it/pom.xml</pomInclude>
+                            </pomIncludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>it-linux-4</id>
+            <properties>
+                <it.group>-linux-4</it.group>
+                <it.setup.include>none/pom.xml</it.setup.include>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-invoker-plugin</artifactId>
+                        <configuration>
+                            <pomIncludes>
+                                <pomInclude>alt-outputdir-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-apps-configured-bootstraps-default-recursive-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-apps-configured-variables-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-dropins-notconfigured-it/pom.xml</pomInclude>
+                                <pomInclude>compile-jsp-it/pom.xml</pomInclude>
+                                <pomInclude>dev-skip-install-feature-it/pom.xml</pomInclude>
+                                <pomInclude>ear-project-it/pom.xml</pomInclude>
+                                <pomInclude>generate-features-it/pom.xml</pomInclude>
+                                <pomInclude>install-apps-project-it/pom.xml</pomInclude>
+                                <pomInclude>kernel-install-feature-test/pom.xml</pomInclude>
+                                <pomInclude>loose-config-it/pom.xml</pomInclude>
+                                <pomInclude>merge-server-env-it/pom.xml</pomInclude>
+                                <pomInclude>skip-start-server-it/pom.xml</pomInclude>
+                                <pomInclude>start-missing-server-dir-it/pom.xml</pomInclude>
+                                <pomInclude>verify-user-feature-it/pom.xml</pomInclude>
+                            </pomIncludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>it-linux-5</id>
+            <properties>
+                <it.group>-linux-5</it.group>
+                <it.setup.include>none/pom.xml</it.setup.include>
+                <dev.it.classes>DevCopyProvidedDependenciesTest,DevEarlyQuitTest,DevHotTestingTest,DevNoDuplicateCompilationTest,MPStarterTest,MultiModuleHotTestingTest,MultiModulePackagingTypeCompileTest,MultiModuleRecompileDepsTest,MultiModuleTypeA2Test,MultiModuleTypeATest,MultiModuleTypeHTest,MultiModuleUpdatePomsTest,RunTest</dev.it.classes>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-invoker-plugin</artifactId>
+                        <configuration>
+                            <pomIncludes>
+                                <pomInclude>appsdirectory-apps-configured-bootstraps-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-set-appz-configured-it/pom.xml</pomInclude>
+                                <pomInclude>assembly-artifact-it/pom.xml</pomInclude>
+                                <pomInclude>basic-it/pom.xml</pomInclude>
+                                <pomInclude>config-directory-it/pom.xml</pomInclude>
+                                <pomInclude>config-packagefile-runnable-it/pom.xml</pomInclude>
+                                <pomInclude>deploy-loose-config-apps-it/pom.xml</pomInclude>
+                                <pomInclude>dev-it/pom.xml</pomInclude>
+                                <pomInclude>include-from-bootstrap-it/pom.xml</pomInclude>
+                                <pomInclude>preserve-usr-dir-it/pom.xml</pomInclude>
+                                <pomInclude>server-param-default-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-start-status-it/pom.xml</pomInclude>
+                            </pomIncludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>it-linux-6</id>
+            <properties>
+                <it.group>-linux-6</it.group>
+                <it.setup.include>none/pom.xml</it.setup.include>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-invoker-plugin</artifactId>
+                        <configuration>
+                            <pomIncludes>
+                                <pomInclude>appsdirectory-apps-configured-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-apps-notconfigured-dependency-configured-it/pom.xml</pomInclude>
+                                <pomInclude>appsdirectory-include-configured-it/pom.xml</pomInclude>
+                                <pomInclude>arquillian-tests/pom.xml</pomInclude>
+                                <pomInclude>assembly-artifact-no-version-it/pom.xml</pomInclude>
+                                <pomInclude>assembly-with-code-it/pom.xml</pomInclude>
+                                <pomInclude>config-packagefile-all-it/pom.xml</pomInclude>
+                                <pomInclude>deploy-loose-config-apps-with-toolchain-it/pom.xml</pomInclude>
+                                <pomInclude>deploy-loose-config-it/pom.xml</pomInclude>
+                                <pomInclude>server-param-configdir-not-override-it/pom.xml</pomInclude>
+                                <pomInclude>springboot-3-appsdirectory-apps-fail-include-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-autodiscovery-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-java-warning-server-env-merge-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-run-it/pom.xml</pomInclude>
+                            </pomIncludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>it-linux-java17</id>
+            <properties>
+                <it.group>-linux-java17</it.group>
+                <it.setup.include>none/pom.xml</it.setup.include>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-invoker-plugin</artifactId>
+                        <configuration>
+                            <pomIncludes>
+                                <pomInclude>compile-jsp-source-17-it/pom.xml</pomInclude>
+                                <pomInclude>compile-jsp-source-17-jakarta-it/pom.xml</pomInclude>
+                                <pomInclude>springboot-3-tests/pom.xml</pomInclude>
+                                <pomInclude>springboot-4-tests/pom.xml</pomInclude>
+                                <pomInclude>toolchain-java-warning-jvmoption-custom-file-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-java-warning-jvmoption-file-it/pom.xml</pomInclude>
+                                <pomInclude>toolchain-java-warning-jvmoption-property-it/pom.xml</pomInclude>
+                            </pomIncludes>
+                        </configuration>
+                    </plugin>
+                </plugins>
             </build>
         </profile>
     </profiles>

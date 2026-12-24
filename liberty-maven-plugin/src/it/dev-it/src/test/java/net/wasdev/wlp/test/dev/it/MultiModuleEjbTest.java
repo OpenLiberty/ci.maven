@@ -39,13 +39,13 @@ public class MultiModuleEjbTest extends BaseMultiModuleTest {
 
    @Test
    public void runTest() throws Exception {
-      assertEndpointContent("http://localhost:9080/ejb-war/ejbservlet", "Hello EJB World.");
+      assertEndpointContent("http://localhost:"+HTTP_PORT+"/ejb-war/ejbservlet", "Hello EJB World.");
 
       manualTestsInvocation("ejb-ejb", "ejb-war", "ejb-ear");
 
       modifyEjb();
 
-      assertEndpointContent("http://localhost:9080/ejb-war/ejbservlet", "Hello EJB World 1.");
+      assertEndpointContent("http://localhost:"+HTTP_PORT+"/ejb-war/ejbservlet", "Hello EJB World 1.");
    }
 
    private void modifyEjb() throws Exception {

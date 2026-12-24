@@ -15,6 +15,7 @@
     <maven.compiler.target>1.8</maven.compiler.target>
     <app.name>LibertyProject</app.name>
     <!-- tag::ports[] -->
+    <umbrellaDebugPort>8077</umbrellaDebugPort>
     <testServerHttpPort>9080</testServerHttpPort>
     <testServerHttpsPort>9443</testServerHttpsPort>
     <!-- end::ports[] -->
@@ -136,7 +137,7 @@
             <com.ibm.ws.logging.message.format>json</com.ibm.ws.logging.message.format>
           </bootstrapProperties>
           <libertyDebug>true</libertyDebug>
-          <libertyDebugPort>8077</libertyDebugPort>
+          <libertyDebugPort>${umbrellaDebugPort}</libertyDebugPort>
         </configuration>
       </plugin>
       <!-- Plugin to run functional tests -->

@@ -1,0 +1,9 @@
+ciCommon:
+  url: https://github.com/OpenLiberty/ci.common.git
+  branch: main
+
+ciAnt:
+  url: https://github.com/OpenLiberty/ci.ant.git
+  branch: main
+
+runtimeVersion: 26.0.0.6

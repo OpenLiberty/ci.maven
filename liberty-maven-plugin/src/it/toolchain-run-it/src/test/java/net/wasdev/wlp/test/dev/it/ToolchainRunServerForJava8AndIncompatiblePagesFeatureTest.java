@@ -42,14 +42,14 @@ public class ToolchainRunServerForJava8AndIncompatiblePagesFeatureTest extends B
    @Test
    public void runServerTest() throws Exception {
       tagLog("##runServerTestWithJava8Pages3 start");
-      assertTrue(getLogTail(), verifyLogMessageExists(TOOLCHAIN_INITIALIZED, 10000));
+      assertTrue(getLogTail(), verifyLogMessageExists(TOOLCHAIN_INITIALIZED, LOG_WAIT_MS));
       if(SystemUtils.isJavaVersionAtLeast(JavaVersion.JAVA_11)) {
-         assertTrue(getLogTail(), verifyLogMessageExists(String.format(TOOLCHAIN_CONFIGURED_FOR_GOAL, "create"), 10000));
-         assertTrue(getLogTail(), verifyLogMessageExists(String.format(TOOLCHAIN_CONFIGURED_FOR_GOAL, "run"), 10000));
-         assertTrue(getLogTail(), verifyLogMessageExists(String.format(JAVA_11_SE_REQUIRED_FOR_FEATURE, "pages-3.1"), 10000));
+         assertTrue(getLogTail(), verifyLogMessageExists(String.format(TOOLCHAIN_CONFIGURED_FOR_GOAL, "create"), LOG_WAIT_MS));
+         assertTrue(getLogTail(), verifyLogMessageExists(String.format(TOOLCHAIN_CONFIGURED_FOR_GOAL, "run"), LOG_WAIT_MS));
+         assertTrue(getLogTail(), verifyLogMessageExists(String.format(JAVA_11_SE_REQUIRED_FOR_FEATURE, "pages-3.1"), LOG_WAIT_MS));
       }else {
          // throws compilation error since jakartaee10 is not supported in java 1.8
-         assertTrue(getLogTail(), verifyLogMessageExists("bad class file:", 10000));
+         assertTrue(getLogTail(), verifyLogMessageExists("bad class file:", LOG_WAIT_MS));
       }
       tagLog("##runServerTestWithJava8Pages3 end");
    }

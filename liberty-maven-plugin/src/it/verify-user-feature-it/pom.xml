@@ -42,6 +42,7 @@
     
                         <configuration>
                             <outputDirectory>${user.home}/.m2/repository/test/user/test/osgi/features-bom/1.0</outputDirectory>
+                            <overwrite>true</overwrite>
                             <resources>
                                 <resource>
                                     <directory>src/test/resources</directory>
@@ -61,6 +62,7 @@
     
                         <configuration>
                             <outputDirectory>${user.home}/.m2/repository/test/user/test/osgi/SimpleActivatorESA/1.0</outputDirectory>
+                            <overwrite>true</overwrite>
                             <resources>
                                 <resource>
                                     <directory>src/test/resources</directory>

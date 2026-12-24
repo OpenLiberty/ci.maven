@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <server description="new server">
 
+    <variable name="default.http.port" defaultValue="9080"/>
+    <variable name="default.https.port" defaultValue="9443"/>
     <featureManager>
     <!-- tag::servlet[] -->
 
@@ -14,8 +16,8 @@
     <!-- tag::httpport[] -->
     <httpEndpoint id="defaultHttpEndpoint"
                   host="*"
-                  httpPort="9080"
-                  httpsPort="9443" />
+                  httpPort="${default.http.port}"
+                  httpsPort="${default.https.port}" />
     <!-- end::httpport[] -->
 
     <!-- tag::springBootApplication[] -->

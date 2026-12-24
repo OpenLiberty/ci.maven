@@ -43,9 +43,9 @@ public class ToolchainRunServerWithServerEnvJdkInlineTest extends BaseToolchainT
    @Test
    public void runServerTest() throws Exception {
       tagLog("##runServerTest start");
-      assertTrue(getLogTail(), verifyLogMessageExists(TOOLCHAIN_INITIALIZED, 10000));
-      assertTrue(getLogTail(), verifyLogMessageExists(String.format(JAVA_HOME_CONFIGURED_IN_PROPERTY, "create"), 10000));
-      assertTrue(getLogTail(), verifyLogMessageExists(String.format(JAVA_HOME_CONFIGURED_IN_PROPERTY, "run"), 10000));
+      assertTrue(getLogTail(), verifyLogMessageExists(TOOLCHAIN_INITIALIZED, LOG_WAIT_MS));
+      assertTrue(getLogTail(), verifyLogMessageExists(String.format(JAVA_HOME_CONFIGURED_IN_PROPERTY, "create"), LOG_WAIT_MS));
+      assertTrue(getLogTail(), verifyLogMessageExists(String.format(JAVA_HOME_CONFIGURED_IN_PROPERTY, "run"), LOG_WAIT_MS));
 
       tagLog("##runServerTest end");
    }

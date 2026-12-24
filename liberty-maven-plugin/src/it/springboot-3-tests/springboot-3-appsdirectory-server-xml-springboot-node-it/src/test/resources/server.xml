@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <server description="new server">
+	<variable name="default.http.port" defaultValue="9080"/>
+	<variable name="default.https.port" defaultValue="9443"/>
 
 	<!-- Enable features -->
 	<featureManager>
@@ -9,7 +11,7 @@
 
 	<!-- To access this server from a remote client add a host attribute to 
 		the following element, e.g. host="*" -->
-	<httpEndpoint httpPort="9080" httpsPort="9443"
+	<httpEndpoint httpPort="${default.http.port}" httpsPort="${default.https.port}"
 		id="defaultHttpEndpoint" />
 	<springBootApplication id="guide-spring-boot"
 						   location="guide-spring-boot-0.2.0.jar"

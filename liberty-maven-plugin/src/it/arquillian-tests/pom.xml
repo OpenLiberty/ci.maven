@@ -68,8 +68,8 @@
         <package.file>${project.build.directory}/${app.name}.zip</package.file>
         <packaging.type>usr</packaging.type>
         
-        <liberty.var.default.http.port>9080</liberty.var.default.http.port>
-        <liberty.var.default.https.port>9443</liberty.var.default.https.port>
+        <liberty.var.default.http.port>${testServerHttpPort}</liberty.var.default.http.port>
+        <liberty.var.default.https.port>${testServerHttpsPort}</liberty.var.default.https.port>
         
         <!-- Test properties -->
         <arquillian.managed.artifact>arquillian-liberty-managed</arquillian.managed.artifact>
@@ -190,6 +190,9 @@
                     <!-- configure-arquillian -->
                     <arquillianProperties>
                         <verifyApps>${verify.apps}</verifyApps>
+                        <!-- The container waits 30 seconds by default for the server to start, which is
+                             too short when several IT groups start servers at the same time. -->
+                        <serverStartTimeout>120</serverStartTimeout>
                     </arquillianProperties>
                     <skipIfArquillianXmlExists>${skip.arquillian.xml}</skipIfArquillianXmlExists>
                     <!-- end configure-arquillian -->
@@ -266,6 +269,11 @@
                 <version>3.1.2</version>
                 <configuration>
                     <runOrder>alphabetical</runOrder>
+                    <!-- arquillian.xml reads the port from here. The ${env.default_http_port} form does not work
+                         on Windows, where environment variable names are case-sensitive in that lookup. -->
+                    <systemPropertyVariables>
+                        <arquillian.http.port>${testServerHttpPort}</arquillian.http.port>
+                    </systemPropertyVariables>
                 </configuration>
                 <executions>
                     <execution>
